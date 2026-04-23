@@ -10,33 +10,102 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppUnidadesRouteImport } from './routes/_app.unidades'
+import { Route as AppTrocasRouteImport } from './routes/_app.trocas'
+import { Route as AppProfissionaisRouteImport } from './routes/_app.profissionais'
+import { Route as AppEscalaRouteImport } from './routes/_app.escala'
+import { Route as AppAuditoriaRouteImport } from './routes/_app.auditoria'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppUnidadesRoute = AppUnidadesRouteImport.update({
+  id: '/_app/unidades',
+  path: '/unidades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppTrocasRoute = AppTrocasRouteImport.update({
+  id: '/_app/trocas',
+  path: '/trocas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppProfissionaisRoute = AppProfissionaisRouteImport.update({
+  id: '/_app/profissionais',
+  path: '/profissionais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppEscalaRoute = AppEscalaRouteImport.update({
+  id: '/_app/escala',
+  path: '/escala',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAuditoriaRoute = AppAuditoriaRouteImport.update({
+  id: '/_app/auditoria',
+  path: '/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auditoria': typeof AppAuditoriaRoute
+  '/escala': typeof AppEscalaRoute
+  '/profissionais': typeof AppProfissionaisRoute
+  '/trocas': typeof AppTrocasRoute
+  '/unidades': typeof AppUnidadesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auditoria': typeof AppAuditoriaRoute
+  '/escala': typeof AppEscalaRoute
+  '/profissionais': typeof AppProfissionaisRoute
+  '/trocas': typeof AppTrocasRoute
+  '/unidades': typeof AppUnidadesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app/auditoria': typeof AppAuditoriaRoute
+  '/_app/escala': typeof AppEscalaRoute
+  '/_app/profissionais': typeof AppProfissionaisRoute
+  '/_app/trocas': typeof AppTrocasRoute
+  '/_app/unidades': typeof AppUnidadesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/auditoria'
+    | '/escala'
+    | '/profissionais'
+    | '/trocas'
+    | '/unidades'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auditoria'
+    | '/escala'
+    | '/profissionais'
+    | '/trocas'
+    | '/unidades'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app/auditoria'
+    | '/_app/escala'
+    | '/_app/profissionais'
+    | '/_app/trocas'
+    | '/_app/unidades'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppAuditoriaRoute: typeof AppAuditoriaRoute
+  AppEscalaRoute: typeof AppEscalaRoute
+  AppProfissionaisRoute: typeof AppProfissionaisRoute
+  AppTrocasRoute: typeof AppTrocasRoute
+  AppUnidadesRoute: typeof AppUnidadesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +117,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/unidades': {
+      id: '/_app/unidades'
+      path: '/unidades'
+      fullPath: '/unidades'
+      preLoaderRoute: typeof AppUnidadesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/trocas': {
+      id: '/_app/trocas'
+      path: '/trocas'
+      fullPath: '/trocas'
+      preLoaderRoute: typeof AppTrocasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/profissionais': {
+      id: '/_app/profissionais'
+      path: '/profissionais'
+      fullPath: '/profissionais'
+      preLoaderRoute: typeof AppProfissionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/escala': {
+      id: '/_app/escala'
+      path: '/escala'
+      fullPath: '/escala'
+      preLoaderRoute: typeof AppEscalaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/auditoria': {
+      id: '/_app/auditoria'
+      path: '/auditoria'
+      fullPath: '/auditoria'
+      preLoaderRoute: typeof AppAuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppAuditoriaRoute: AppAuditoriaRoute,
+  AppEscalaRoute: AppEscalaRoute,
+  AppProfissionaisRoute: AppProfissionaisRoute,
+  AppTrocasRoute: AppTrocasRoute,
+  AppUnidadesRoute: AppUnidadesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
