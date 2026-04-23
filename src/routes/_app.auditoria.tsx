@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-export const Route = createFileRoute("/_app/auditoria")({
+export const Route = createFileRoute("/auditoria")({
   component: AuditPage,
   head: () => ({
     meta: [{ title: "Auditoria — PlantãoGo" }],

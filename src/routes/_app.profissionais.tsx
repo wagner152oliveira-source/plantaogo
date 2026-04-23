@@ -6,7 +6,7 @@ import { mockUsers, CATEGORY_LABELS } from "@/lib/mock-data";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 
-export const Route = createFileRoute("/_app/profissionais")({
+export const Route = createFileRoute("/profissionais")({
   component: UsersPage,
   head: () => ({
     meta: [{ title: "Profissionais — PlantãoGo" }],

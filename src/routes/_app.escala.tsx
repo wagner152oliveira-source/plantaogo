@@ -6,7 +6,7 @@ import { mockShifts, mockUsers, mockUnits, STATUS_LABELS } from "@/lib/mock-data
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
-export const Route = createFileRoute("/_app/escala")({
+export const Route = createFileRoute("/escala")({
   component: SchedulePage,
   head: () => ({
     meta: [{ title: "Escala — PlantãoGo" }],

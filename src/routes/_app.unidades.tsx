@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { mockUnits } from "@/lib/mock-data";
 import { Plus, Building2, Settings } from "lucide-react";
 
-export const Route = createFileRoute("/_app/unidades")({
+export const Route = createFileRoute("/unidades")({
   component: UnitsPage,
   head: () => ({
     meta: [{ title: "Unidades — PlantãoGo" }],

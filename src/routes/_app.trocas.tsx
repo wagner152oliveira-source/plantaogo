@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { mockExchanges, mockUsers, mockShifts, mockUnits, STATUS_LABELS } from "@/lib/mock-data";
 import { ArrowLeftRight, Check, X, Clock } from "lucide-react";
 
-export const Route = createFileRoute("/_app/trocas")({
+export const Route = createFileRoute("/trocas")({
   component: ExchangesPage,
   head: () => ({
     meta: [{ title: "Trocas de Plantão — PlantãoGo" }],
