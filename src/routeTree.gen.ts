@@ -9,68 +9,68 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UnidadesRouteImport } from './routes/unidades'
+import { Route as TrocasRouteImport } from './routes/trocas'
+import { Route as ProfissionaisRouteImport } from './routes/profissionais'
+import { Route as EscalaRouteImport } from './routes/escala'
+import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AppUnidadesRouteImport } from './routes/_app.unidades'
-import { Route as AppTrocasRouteImport } from './routes/_app.trocas'
-import { Route as AppProfissionaisRouteImport } from './routes/_app.profissionais'
-import { Route as AppEscalaRouteImport } from './routes/_app.escala'
-import { Route as AppAuditoriaRouteImport } from './routes/_app.auditoria'
 
+const UnidadesRoute = UnidadesRouteImport.update({
+  id: '/unidades',
+  path: '/unidades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrocasRoute = TrocasRouteImport.update({
+  id: '/trocas',
+  path: '/trocas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfissionaisRoute = ProfissionaisRouteImport.update({
+  id: '/profissionais',
+  path: '/profissionais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EscalaRoute = EscalaRouteImport.update({
+  id: '/escala',
+  path: '/escala',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuditoriaRoute = AuditoriaRouteImport.update({
+  id: '/auditoria',
+  path: '/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppUnidadesRoute = AppUnidadesRouteImport.update({
-  id: '/_app/unidades',
-  path: '/unidades',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppTrocasRoute = AppTrocasRouteImport.update({
-  id: '/_app/trocas',
-  path: '/trocas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppProfissionaisRoute = AppProfissionaisRouteImport.update({
-  id: '/_app/profissionais',
-  path: '/profissionais',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppEscalaRoute = AppEscalaRouteImport.update({
-  id: '/_app/escala',
-  path: '/escala',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppAuditoriaRoute = AppAuditoriaRouteImport.update({
-  id: '/_app/auditoria',
-  path: '/auditoria',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/auditoria': typeof AppAuditoriaRoute
-  '/escala': typeof AppEscalaRoute
-  '/profissionais': typeof AppProfissionaisRoute
-  '/trocas': typeof AppTrocasRoute
-  '/unidades': typeof AppUnidadesRoute
+  '/auditoria': typeof AuditoriaRoute
+  '/escala': typeof EscalaRoute
+  '/profissionais': typeof ProfissionaisRoute
+  '/trocas': typeof TrocasRoute
+  '/unidades': typeof UnidadesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/auditoria': typeof AppAuditoriaRoute
-  '/escala': typeof AppEscalaRoute
-  '/profissionais': typeof AppProfissionaisRoute
-  '/trocas': typeof AppTrocasRoute
-  '/unidades': typeof AppUnidadesRoute
+  '/auditoria': typeof AuditoriaRoute
+  '/escala': typeof EscalaRoute
+  '/profissionais': typeof ProfissionaisRoute
+  '/trocas': typeof TrocasRoute
+  '/unidades': typeof UnidadesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_app/auditoria': typeof AppAuditoriaRoute
-  '/_app/escala': typeof AppEscalaRoute
-  '/_app/profissionais': typeof AppProfissionaisRoute
-  '/_app/trocas': typeof AppTrocasRoute
-  '/_app/unidades': typeof AppUnidadesRoute
+  '/auditoria': typeof AuditoriaRoute
+  '/escala': typeof EscalaRoute
+  '/profissionais': typeof ProfissionaisRoute
+  '/trocas': typeof TrocasRoute
+  '/unidades': typeof UnidadesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -92,24 +92,59 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/_app/auditoria'
-    | '/_app/escala'
-    | '/_app/profissionais'
-    | '/_app/trocas'
-    | '/_app/unidades'
+    | '/auditoria'
+    | '/escala'
+    | '/profissionais'
+    | '/trocas'
+    | '/unidades'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AppAuditoriaRoute: typeof AppAuditoriaRoute
-  AppEscalaRoute: typeof AppEscalaRoute
-  AppProfissionaisRoute: typeof AppProfissionaisRoute
-  AppTrocasRoute: typeof AppTrocasRoute
-  AppUnidadesRoute: typeof AppUnidadesRoute
+  AuditoriaRoute: typeof AuditoriaRoute
+  EscalaRoute: typeof EscalaRoute
+  ProfissionaisRoute: typeof ProfissionaisRoute
+  TrocasRoute: typeof TrocasRoute
+  UnidadesRoute: typeof UnidadesRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/unidades': {
+      id: '/unidades'
+      path: '/unidades'
+      fullPath: '/unidades'
+      preLoaderRoute: typeof UnidadesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trocas': {
+      id: '/trocas'
+      path: '/trocas'
+      fullPath: '/trocas'
+      preLoaderRoute: typeof TrocasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profissionais': {
+      id: '/profissionais'
+      path: '/profissionais'
+      fullPath: '/profissionais'
+      preLoaderRoute: typeof ProfissionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/escala': {
+      id: '/escala'
+      path: '/escala'
+      fullPath: '/escala'
+      preLoaderRoute: typeof EscalaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auditoria': {
+      id: '/auditoria'
+      path: '/auditoria'
+      fullPath: '/auditoria'
+      preLoaderRoute: typeof AuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -117,51 +152,16 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/unidades': {
-      id: '/_app/unidades'
-      path: '/unidades'
-      fullPath: '/unidades'
-      preLoaderRoute: typeof AppUnidadesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/trocas': {
-      id: '/_app/trocas'
-      path: '/trocas'
-      fullPath: '/trocas'
-      preLoaderRoute: typeof AppTrocasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/profissionais': {
-      id: '/_app/profissionais'
-      path: '/profissionais'
-      fullPath: '/profissionais'
-      preLoaderRoute: typeof AppProfissionaisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/escala': {
-      id: '/_app/escala'
-      path: '/escala'
-      fullPath: '/escala'
-      preLoaderRoute: typeof AppEscalaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/auditoria': {
-      id: '/_app/auditoria'
-      path: '/auditoria'
-      fullPath: '/auditoria'
-      preLoaderRoute: typeof AppAuditoriaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AppAuditoriaRoute: AppAuditoriaRoute,
-  AppEscalaRoute: AppEscalaRoute,
-  AppProfissionaisRoute: AppProfissionaisRoute,
-  AppTrocasRoute: AppTrocasRoute,
-  AppUnidadesRoute: AppUnidadesRoute,
+  AuditoriaRoute: AuditoriaRoute,
+  EscalaRoute: EscalaRoute,
+  ProfissionaisRoute: ProfissionaisRoute,
+  TrocasRoute: TrocasRoute,
+  UnidadesRoute: UnidadesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
