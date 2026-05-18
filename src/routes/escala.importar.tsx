@@ -5,12 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Upload, FileSpreadsheet } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Download, Upload, FileSpreadsheet, Info } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { validateShifts, commitShifts } from "@/lib/shifts.functions";
-import { parseSpreadsheet, downloadTemplate } from "@/lib/shift-template";
+import {
+  parseSpreadsheet, downloadTemplate,
+  parseMatrixSpreadsheet, downloadMatrixTemplate, SHIFT_CODE_LABELS,
+} from "@/lib/shift-template";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/escala/importar")({
@@ -22,15 +26,32 @@ export const Route = createFileRoute("/escala/importar")({
   },
 });
 
+const CATEGORIES = [
+  { value: "enfermeiro", label: "Enfermeiro" },
+  { value: "tecnico_enfermagem", label: "Técnico de Enfermagem" },
+  { value: "medico", label: "Médico" },
+  { value: "fisioterapeuta", label: "Fisioterapeuta" },
+  { value: "outro", label: "Outro" },
+];
+
+const MONTHS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+
 function ImportPage() {
   const { roles, user } = useAuth();
   const canImport = roles.includes("admin") || roles.includes("gestor");
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const [unitId, setUnitId] = useState<string>("");
+  const [mode, setMode] = useState<"flat" | "matrix">("matrix");
   const [fileName, setFileName] = useState<string>("");
   const [rows, setRows] = useState<any[]>([]);
   const [report, setReport] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
+  const now = new Date();
+  const [year, setYear] = useState<number>(now.getFullYear());
+  const [month, setMonth] = useState<number>(now.getMonth() + 1);
+  const [defaultCategory, setDefaultCategory] = useState<string>("enfermeiro");
+  const [defaultSector, setDefaultSector] = useState<string>("");
+  const [matrixInfo, setMatrixInfo] = useState<{ blocks: number; collaborators: number; unknown: string[] } | null>(null);
 
   const validateFn = useServerFn(validateShifts);
   const commitFn = useServerFn(commitShifts);
@@ -55,11 +76,20 @@ function ImportPage() {
   const onFile = async (f: File | null) => {
     if (!f) return;
     setFileName(f.name);
+    setReport(null);
+    setMatrixInfo(null);
     try {
-      const parsed = await parseSpreadsheet(f);
-      setRows(parsed);
-      setReport(null);
-      toast.success(`${parsed.length} linhas lidas`);
+      if (mode === "matrix") {
+        const res = await parseMatrixSpreadsheet(f, { year, month, defaultCategory, defaultSector });
+        setRows(res.rows);
+        setMatrixInfo({ blocks: res.blocks, collaborators: res.totalCollaborators, unknown: res.unknownCodes });
+        if (!res.rows.length) toast.warning("Nenhum plantão extraído. Verifique mês/ano e o formato da planilha.");
+        else toast.success(`${res.rows.length} plantões extraídos de ${res.totalCollaborators} colaboradores`);
+      } else {
+        const parsed = await parseSpreadsheet(f);
+        setRows(parsed);
+        toast.success(`${parsed.length} linhas lidas`);
+      }
     } catch (e: any) { toast.error("Falha ao ler planilha: " + e.message); }
   };
 
@@ -82,12 +112,16 @@ function ImportPage() {
     try {
       const res = await commitFn({ data: { unitId, source: "planilha", fileName, rows: valid } });
       toast.success(`${res.created} plantões importados`);
-      setRows([]); setReport(null); setFileName("");
+      setRows([]); setReport(null); setFileName(""); setMatrixInfo(null);
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
 
   const summary = report?.summary;
+  const years = useMemo(() => {
+    const y = now.getFullYear();
+    return [y - 1, y, y + 1, y + 2];
+  }, [now]);
 
   if (!canImport) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Sem permissão.</CardContent></Card>;
 
@@ -95,33 +129,101 @@ function ImportPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Importar Escala</h1>
-        <p className="text-muted-foreground text-sm mt-1">Envie uma planilha .xlsx ou .csv para cadastrar plantões em lote.</p>
+        <p className="text-muted-foreground text-sm mt-1">Importe escalas por planilha — formato matriz mensal (grid de dias) ou linha-a-linha.</p>
       </div>
 
       <Card>
         <CardHeader><CardTitle className="text-base">1. Configuração</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <Label>Unidade</Label>
-              <Select value={unitId} onValueChange={setUnitId}>
-                <SelectTrigger className="mt-1"><SelectValue placeholder="Selecione a unidade" /></SelectTrigger>
-                <SelectContent>{units.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-end">
-              <Button variant="outline" onClick={downloadTemplate}><Download className="h-4 w-4 mr-2" />Baixar modelo</Button>
-            </div>
-          </div>
+          <Tabs value={mode} onValueChange={(v) => { setMode(v as any); setRows([]); setReport(null); setMatrixInfo(null); setFileName(""); }}>
+            <TabsList>
+              <TabsTrigger value="matrix">Matriz mensal (NOME × dias)</TabsTrigger>
+              <TabsTrigger value="flat">Linha a linha</TabsTrigger>
+            </TabsList>
 
-          <div>
-            <Label>Planilha (.xlsx ou .csv)</Label>
-            <div className="mt-1 flex items-center gap-3">
-              <input type="file" accept=".xlsx,.csv" onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-                     className="block text-sm file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90" />
-              {fileName && <span className="text-sm text-muted-foreground"><FileSpreadsheet className="h-4 w-4 inline mr-1" />{fileName} — {rows.length} linhas</span>}
-            </div>
-          </div>
+            <TabsContent value="matrix" className="space-y-4 pt-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <Label>Unidade</Label>
+                  <Select value={unitId} onValueChange={setUnitId}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectContent>{units.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Mês</Label>
+                  <Select value={String(month)} onValueChange={(v) => setMonth(parseInt(v, 10))}>
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>{MONTHS.map((m, i) => <SelectItem key={i} value={String(i + 1)}>{m}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Ano</Label>
+                  <Select value={String(year)} onValueChange={(v) => setYear(parseInt(v, 10))}>
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>{years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Categoria padrão</Label>
+                  <Select value={defaultCategory} onValueChange={setDefaultCategory}>
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="rounded-md border bg-muted/30 p-3 text-xs space-y-1">
+                <div className="flex items-center gap-1 font-medium text-foreground"><Info className="h-3.5 w-3.5" /> Legenda dos códigos</div>
+                {Object.entries(SHIFT_CODE_LABELS).map(([k, v]) => (
+                  <div key={k}><Badge variant="outline" className="mr-2 font-mono">{k}</Badge>{v}</div>
+                ))}
+                <div className="pt-1 text-muted-foreground">A planilha deve conter colunas <strong>NOME</strong>, <strong>CPF</strong>, opcionalmente <strong>COREN</strong>/<strong>SETOR</strong>, e colunas numeradas de 1 a 31 (dias do mês).</div>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-3">
+                <Button variant="outline" onClick={downloadMatrixTemplate}><Download className="h-4 w-4 mr-2" />Baixar modelo matriz</Button>
+                <div className="flex-1 min-w-[260px]">
+                  <Label>Planilha (.xlsx ou .csv)</Label>
+                  <input type="file" accept=".xlsx,.csv" onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+                         className="block mt-1 text-sm file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90" />
+                </div>
+              </div>
+
+              {matrixInfo && (
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <div>{matrixInfo.blocks} blocos · {matrixInfo.collaborators} colaboradores · {rows.length} plantões expandidos</div>
+                  {matrixInfo.unknown.length > 0 && (
+                    <div className="text-warning">Códigos não reconhecidos ignorados: {matrixInfo.unknown.join(", ")}</div>
+                  )}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="flat" className="space-y-4 pt-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <Label>Unidade</Label>
+                  <Select value={unitId} onValueChange={setUnitId}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectContent>{units.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-end">
+                  <Button variant="outline" onClick={downloadTemplate}><Download className="h-4 w-4 mr-2" />Baixar modelo linha a linha</Button>
+                </div>
+              </div>
+              <div>
+                <Label>Planilha (.xlsx ou .csv)</Label>
+                <input type="file" accept=".xlsx,.csv" onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+                       className="block mt-1 text-sm file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90" />
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          {fileName && (
+            <div className="text-sm text-muted-foreground"><FileSpreadsheet className="h-4 w-4 inline mr-1" />{fileName} — {rows.length} linhas prontas</div>
+          )}
 
           <div className="flex gap-2 pt-2">
             <Button onClick={onValidate} disabled={busy || !rows.length || !unitId}><Upload className="h-4 w-4 mr-2" />Validar prévia</Button>
@@ -173,7 +275,7 @@ function ImportPage() {
           </Card>
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => { setReport(null); setRows([]); setFileName(""); }}>Descartar</Button>
+            <Button variant="outline" onClick={() => { setReport(null); setRows([]); setFileName(""); setMatrixInfo(null); }}>Descartar</Button>
             <Button onClick={onCommit} disabled={busy || summary.validas === 0}>
               Salvar {summary.validas} linha{summary.validas === 1 ? "" : "s"} válida{summary.validas === 1 ? "" : "s"}
             </Button>
