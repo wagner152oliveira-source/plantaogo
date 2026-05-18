@@ -951,18 +951,30 @@ function SchedulePage() {
                 {selectedShift.cancel_reason && (
                   <Field label="Cancelamento" value={selectedShift.cancel_reason} />
                 )}
-                {canWrite && selectedShift.status === "ativo" && (
-                  <Button
-                    variant="destructive"
-                    className="w-full"
-                    onClick={() => {
-                      setCancelTarget(selectedShift);
-                      setCancelReason("");
-                    }}
-                  >
-                    <X className="h-4 w-4 mr-2" />
-                    Cancelar plantão
-                  </Button>
+                {selectedShift.status === "ativo" && (
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => openSwap(selectedShift)}
+                    >
+                      <ArrowLeftRight className="h-4 w-4 mr-2" />
+                      Solicitar troca
+                    </Button>
+                    {canWrite && (
+                      <Button
+                        variant="destructive"
+                        className="w-full"
+                        onClick={() => {
+                          setCancelTarget(selectedShift);
+                          setCancelReason("");
+                        }}
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Cancelar plantão
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             )}
