@@ -182,10 +182,6 @@ function ManualPage() {
     } catch (e: any) { toast.error(e.message); }
   };
 
-  const toggleWeekday = (wd: number) => {
-    setForm((f) => ({ ...f, weekdays: f.weekdays.includes(wd) ? f.weekdays.filter((x) => x !== wd) : [...f.weekdays, wd].sort() }));
-  };
-
   const validateForm = (): string[] => {
     const errs: string[] = [];
     if (!unitId) errs.push("Selecione a unidade");
@@ -195,7 +191,8 @@ function ManualPage() {
     if (!CATEGORIES.find((c) => c.value === form.category)) errs.push("Categoria inválida");
     if (!form.sector.trim()) errs.push("Setor obrigatório");
     if (!form.month || !form.year) errs.push("Mês/ano obrigatórios");
-    if (!form.weekdays.length) errs.push("Selecione ao menos um dia da semana");
+    if (!form.shifts_count || form.shifts_count < 1) errs.push("Informe a quantidade de plantões");
+    if (form.shifts_count > daysInMonth(form.year, form.month)) errs.push("Quantidade maior que dias do mês");
     if (!/^\d{2}:\d{2}$/.test(form.start_time)) errs.push("Hora de início inválida");
     if (!["6", "12", "24"].includes(form.duration)) errs.push("Duração obrigatória");
     if (!form.shift_type.trim()) errs.push("Tipo de plantão obrigatório");
