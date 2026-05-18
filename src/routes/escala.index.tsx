@@ -139,9 +139,18 @@ function SchedulePage() {
   const byDate = useMemo(() => {
     const m = new Map<string, Shift[]>();
     filtered.forEach(s => {
-      const arr = m.get(s.shift_date) ?? [];
+      // Plantões que iniciam de madrugada (00h–05h59) são continuação do plantão
+      // noturno do dia anterior — atribuir ao dia de início real (D-1).
+      const h = parseInt(s.start_time.slice(0, 2), 10);
+      let key = s.shift_date;
+      if (h < 6) {
+        const d = new Date(s.shift_date + "T00:00:00");
+        d.setDate(d.getDate() - 1);
+        key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+      const arr = m.get(key) ?? [];
       arr.push(s);
-      m.set(s.shift_date, arr);
+      m.set(key, arr);
     });
     return m;
   }, [filtered]);
