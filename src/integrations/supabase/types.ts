@@ -479,6 +479,10 @@ export type Database = {
       }
       normalize_cpf: { Args: { _cpf: string }; Returns: string }
       user_unit_ids: { Args: { _user_id: string }; Returns: string[] }
+      users_share_any_unit: {
+        Args: { _target_user_id: string; _viewer_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "gestor" | "profissional"
