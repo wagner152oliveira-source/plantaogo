@@ -511,6 +511,23 @@ function ManualPage() {
             </div>
           )}
 
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <Label>Quantidade de plantões no mês</Label>
+              <Input
+                type="number"
+                min={0}
+                max={daysInMonth(form.year, form.month)}
+                className="mt-1"
+                value={form.shifts_count}
+                onChange={(e) => setForm((f) => ({ ...f, shifts_count: Math.max(0, parseInt(e.target.value || "0", 10) || 0) }))}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Limita o total de plantões gerados pelo perfil. <strong>0 = sem limite</strong> (usa todas as datas do perfil).
+              </p>
+            </div>
+          </div>
+
           <div>
             <Label>Observações</Label>
             <Textarea className="mt-1" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} maxLength={500} rows={2} />
