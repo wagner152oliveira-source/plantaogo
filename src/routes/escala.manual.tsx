@@ -183,6 +183,13 @@ function effectiveDuration(form: Form): "6" | "12" | "24" {
   return (p?.fixedDuration ?? form.duration) as "6" | "12" | "24";
 }
 
+function inferShiftType(startTime: string, duration: "6" | "12" | "24") {
+  if (duration === "24") return "24h";
+  const hour = parseInt(startTime.slice(0, 2), 10);
+  if (Number.isNaN(hour)) return "";
+  return hour >= 6 && hour < 18 ? "diurno" : "noturno";
+}
+
 function expandSegments(form: Form): Segment[] {
   const out: Segment[] = [];
   const duration = effectiveDuration(form);
@@ -303,9 +310,16 @@ function ManualPage() {
     () => PROFILES.find((p) => p.value === form.profile)!,
     [form.profile],
   );
+  const currentDuration = effectiveDuration(form);
   const durationLocked = !!profileMeta.fixedDuration;
   const showWeekdays = form.profile === "fixed_weekdays";
   const showFreeDates = form.profile === "free_dates";
+
+  useEffect(() => {
+    const inferred = inferShiftType(form.start_time, currentDuration);
+    if (!inferred || form.shift_type === inferred) return;
+    setForm((f) => ({ ...f, shift_type: inferred }));
+  }, [currentDuration, form.start_time, form.shift_type]);
 
   const onLookup = async () => {
     const cpf = form.cpf.replace(/\D/g, "");
@@ -573,6 +587,7 @@ function ManualPage() {
                 onChange={(e) => setForm((f) => ({ ...f, shift_type: e.target.value }))}
                 maxLength={50}
               />
+              <p className="text-xs text-muted-foreground mt-1">Atualizado pelo horário.</p>
             </div>
 
             <div>
