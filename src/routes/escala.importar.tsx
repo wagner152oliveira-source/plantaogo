@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { validateShifts, commitShifts } from "@/lib/shifts.functions";
+import { listSectors } from "@/lib/sectors.functions";
 import {
   parseSpreadsheet, downloadTemplate,
   parseMatrixSpreadsheet, downloadMatrixTemplate, SHIFT_CODE_LABELS,
