@@ -11,7 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as UnidadesRouteImport } from './routes/unidades'
 import { Route as TrocasRouteImport } from './routes/trocas'
+import { Route as SolicitarAcessoRouteImport } from './routes/solicitar-acesso'
+import { Route as SolicitacoesRouteImport } from './routes/solicitacoes'
 import { Route as ProfissionaisRouteImport } from './routes/profissionais'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as EscalaRouteImport } from './routes/escala'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as IndexRouteImport } from './routes/index'
@@ -26,9 +29,24 @@ const TrocasRoute = TrocasRouteImport.update({
   path: '/trocas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SolicitarAcessoRoute = SolicitarAcessoRouteImport.update({
+  id: '/solicitar-acesso',
+  path: '/solicitar-acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolicitacoesRoute = SolicitacoesRouteImport.update({
+  id: '/solicitacoes',
+  path: '/solicitacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfissionaisRoute = ProfissionaisRouteImport.update({
   id: '/profissionais',
   path: '/profissionais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EscalaRoute = EscalaRouteImport.update({
@@ -51,7 +69,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auditoria': typeof AuditoriaRoute
   '/escala': typeof EscalaRoute
+  '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/solicitacoes': typeof SolicitacoesRoute
+  '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
 }
@@ -59,7 +80,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auditoria': typeof AuditoriaRoute
   '/escala': typeof EscalaRoute
+  '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/solicitacoes': typeof SolicitacoesRoute
+  '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
 }
@@ -68,7 +92,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auditoria': typeof AuditoriaRoute
   '/escala': typeof EscalaRoute
+  '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/solicitacoes': typeof SolicitacoesRoute
+  '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
 }
@@ -78,7 +105,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auditoria'
     | '/escala'
+    | '/login'
     | '/profissionais'
+    | '/solicitacoes'
+    | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
   fileRoutesByTo: FileRoutesByTo
@@ -86,7 +116,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auditoria'
     | '/escala'
+    | '/login'
     | '/profissionais'
+    | '/solicitacoes'
+    | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
   id:
@@ -94,7 +127,10 @@ export interface FileRouteTypes {
     | '/'
     | '/auditoria'
     | '/escala'
+    | '/login'
     | '/profissionais'
+    | '/solicitacoes'
+    | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
   fileRoutesById: FileRoutesById
@@ -103,7 +139,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuditoriaRoute: typeof AuditoriaRoute
   EscalaRoute: typeof EscalaRoute
+  LoginRoute: typeof LoginRoute
   ProfissionaisRoute: typeof ProfissionaisRoute
+  SolicitacoesRoute: typeof SolicitacoesRoute
+  SolicitarAcessoRoute: typeof SolicitarAcessoRoute
   TrocasRoute: typeof TrocasRoute
   UnidadesRoute: typeof UnidadesRoute
 }
@@ -124,11 +163,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrocasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/solicitar-acesso': {
+      id: '/solicitar-acesso'
+      path: '/solicitar-acesso'
+      fullPath: '/solicitar-acesso'
+      preLoaderRoute: typeof SolicitarAcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solicitacoes': {
+      id: '/solicitacoes'
+      path: '/solicitacoes'
+      fullPath: '/solicitacoes'
+      preLoaderRoute: typeof SolicitacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profissionais': {
       id: '/profissionais'
       path: '/profissionais'
       fullPath: '/profissionais'
       preLoaderRoute: typeof ProfissionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/escala': {
@@ -159,7 +219,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuditoriaRoute: AuditoriaRoute,
   EscalaRoute: EscalaRoute,
+  LoginRoute: LoginRoute,
   ProfissionaisRoute: ProfissionaisRoute,
+  SolicitacoesRoute: SolicitacoesRoute,
+  SolicitarAcessoRoute: SolicitarAcessoRoute,
   TrocasRoute: TrocasRoute,
   UnidadesRoute: UnidadesRoute,
 }

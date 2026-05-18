@@ -1,7 +1,13 @@
-import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import { Outlet, Link, createRootRoute, HeadContent, Scripts, useNavigate, useLocation } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
 import { AppSidebar } from "@/components/AppSidebar";
-import { Bell, User } from "lucide-react";
+import { Bell, LogOut, User as UserIcon } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Toaster } from "@/components/ui/sonner";
+
+const PUBLIC_PATHS = new Set<string>(["/login", "/solicitar-acesso"]);
 
 function NotFoundComponent() {
   return (
@@ -32,9 +38,6 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "PlantãoGo — Gestão de Plantões" },
       { name: "description", content: "Sistema de gestão de plantões e trocas para profissionais de saúde" },
-      { property: "og:title", content: "PlantãoGo — Gestão de Plantões" },
-      { property: "og:description", content: "Sistema de gestão de plantões e trocas para profissionais de saúde" },
-      { property: "og:type", content: "website" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -63,29 +66,73 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { session, roles, profile, loading } = useAuth();
+  const isPublic = PUBLIC_PATHS.has(location.pathname);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!session && !isPublic) {
+      navigate({ to: "/login" });
+    }
+  }, [loading, session, isPublic, location.pathname, navigate]);
+
+  if (isPublic) {
+    return (
+      <>
+        <Outlet />
+        <Toaster richColors position="top-right" />
+      </>
+    );
+  }
+
+  if (loading || !session) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+        Carregando...
+      </div>
+    );
+  }
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    navigate({ to: "/login" });
+  }
+
   return (
     <div className="flex h-screen w-full overflow-hidden">
-      <AppSidebar />
+      <AppSidebar roles={roles} />
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-16 border-b bg-card flex items-center justify-between px-6 shrink-0">
           <div>
             <h2 className="text-sm font-medium text-muted-foreground">Bem-vindo(a),</h2>
-            <p className="text-sm font-semibold text-foreground">Dr. Carlos Mendes</p>
+            <p className="text-sm font-semibold text-foreground">
+              {profile?.full_name || session.user.email}
+            </p>
           </div>
           <div className="flex items-center gap-3">
-            <button className="relative p-2 rounded-lg hover:bg-accent transition-colors">
+            <button className="relative p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Notificações">
               <Bell className="h-5 w-5 text-muted-foreground" />
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-destructive" />
             </button>
             <div className="h-9 w-9 rounded-full bg-primary flex items-center justify-center">
-              <User className="h-4 w-4 text-primary-foreground" />
+              <UserIcon className="h-4 w-4 text-primary-foreground" />
             </div>
+            <button
+              onClick={handleLogout}
+              className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground"
+              title="Sair"
+              aria-label="Sair"
+            >
+              <LogOut className="h-5 w-5" />
+            </button>
           </div>
         </header>
         <main className="flex-1 overflow-y-auto p-6">
           <Outlet />
         </main>
       </div>
+      <Toaster richColors position="top-right" />
     </div>
   );
 }

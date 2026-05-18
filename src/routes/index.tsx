@@ -1,24 +1,33 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { CalendarDays, ArrowLeftRight, Users, AlertTriangle, Clock, CheckCircle2 } from "lucide-react";
-import { mockShifts, mockExchanges, mockUsers, STATUS_LABELS } from "@/lib/mock-data";
+import { CalendarDays, ArrowLeftRight, Users, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const pendingExchanges = mockExchanges.filter((e) => e.status === "solicitada" || e.status === "aceita");
-  const approvedToday = mockExchanges.filter((e) => e.status === "aprovada");
-  const activeUsers = mockUsers.filter((u) => u.status === "ativo");
-  const upcomingShifts = mockShifts.filter((s) => s.status === "escalado").slice(0, 5);
+  const [pendingRequests, setPendingRequests] = useState<number>(0);
+  const [activeUsers, setActiveUsers] = useState<number>(0);
+
+  useEffect(() => {
+    (async () => {
+      const [{ count: pend }, { count: users }] = await Promise.all([
+        supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pendente"),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "ativo"),
+      ]);
+      setPendingRequests(pend ?? 0);
+      setActiveUsers(users ?? 0);
+    })();
+  }, []);
 
   const stats = [
-    { label: "Próximos Plantões", value: upcomingShifts.length, icon: CalendarDays, color: "text-primary" },
-    { label: "Trocas Pendentes", value: pendingExchanges.length, icon: ArrowLeftRight, color: "text-warning" },
-    { label: "Trocas Aprovadas", value: approvedToday.length, icon: CheckCircle2, color: "text-success" },
-    { label: "Profissionais Ativos", value: activeUsers.length, icon: Users, color: "text-info" },
+    { label: "Próximos Plantões", value: 0, icon: CalendarDays, color: "text-primary" },
+    { label: "Trocas Pendentes", value: 0, icon: ArrowLeftRight, color: "text-warning" },
+    { label: "Solicitações de Acesso", value: pendingRequests, icon: CheckCircle2, color: "text-info" },
+    { label: "Profissionais Ativos", value: activeUsers, icon: Users, color: "text-success" },
   ];
 
   return (
@@ -55,22 +64,9 @@ function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {upcomingShifts.map((shift) => {
-                const user = mockUsers.find((u) => u.id === shift.userId);
-                return (
-                  <div key={shift.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                    <div>
-                      <p className="text-sm font-medium">{user?.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(shift.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" })} · {shift.startTime} – {shift.endTime}
-                      </p>
-                    </div>
-                    <Badge variant="default">{STATUS_LABELS[shift.status]}</Badge>
-                  </div>
-                );
-              })}
-            </div>
+            <p className="text-sm text-muted-foreground text-center py-6">
+              Nenhum plantão cadastrado ainda.
+            </p>
           </CardContent>
         </Card>
 
@@ -82,29 +78,9 @@ function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {pendingExchanges.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">Nenhuma solicitação pendente</p>
-              ) : (
-                pendingExchanges.map((ex) => {
-                  const requester = mockUsers.find((u) => u.id === ex.requesterId);
-                  const candidate = ex.candidateId ? mockUsers.find((u) => u.id === ex.candidateId) : null;
-                  return (
-                    <div key={ex.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                      <div>
-                        <p className="text-sm font-medium">{requester?.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {ex.reason} {candidate ? `→ ${candidate.name}` : "· Aguardando candidato"}
-                        </p>
-                      </div>
-                      <Badge variant={ex.status === "aceita" ? "info" : "warning"}>
-                        {STATUS_LABELS[ex.status]}
-                      </Badge>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+            <p className="text-sm text-muted-foreground text-center py-6">
+              Nenhuma solicitação pendente.
+            </p>
           </CardContent>
         </Card>
       </div>

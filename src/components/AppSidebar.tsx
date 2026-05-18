@@ -9,22 +9,29 @@ import {
   ChevronLeft,
   ChevronRight,
   Stethoscope,
+  UserPlus,
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import type { AppRole } from "@/hooks/use-auth";
 
-const navItems = [
-  { label: "Painel", to: "/", icon: LayoutDashboard },
-  { label: "Escala", to: "/escala", icon: CalendarDays },
-  { label: "Trocas", to: "/trocas", icon: ArrowLeftRight },
-  { label: "Profissionais", to: "/profissionais", icon: Users },
-  { label: "Unidades", to: "/unidades", icon: Building2 },
-  { label: "Auditoria", to: "/auditoria", icon: ClipboardList },
+const baseItems = [
+  { label: "Painel", to: "/", icon: LayoutDashboard, roles: null as AppRole[] | null },
+  { label: "Escala", to: "/escala", icon: CalendarDays, roles: null },
+  { label: "Trocas", to: "/trocas", icon: ArrowLeftRight, roles: null },
+  { label: "Profissionais", to: "/profissionais", icon: Users, roles: null },
+  { label: "Unidades", to: "/unidades", icon: Building2, roles: null },
+  { label: "Solicitações", to: "/solicitacoes", icon: UserPlus, roles: ["admin", "gestor"] as AppRole[] },
+  { label: "Auditoria", to: "/auditoria", icon: ClipboardList, roles: ["admin", "gestor"] as AppRole[] },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ roles }: { roles: AppRole[] }) {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
+
+  const navItems = baseItems.filter(
+    (i) => !i.roles || i.roles.some((r) => roles.includes(r))
+  );
 
   return (
     <aside
