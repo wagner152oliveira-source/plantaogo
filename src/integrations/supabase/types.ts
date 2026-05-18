@@ -126,6 +126,65 @@ export type Database = {
           },
         ]
       }
+      collaborators: {
+        Row: {
+          category: Database["public"]["Enums"]["user_category"] | null
+          council: string | null
+          council_number: string | null
+          cpf: string
+          created_at: string
+          email: string | null
+          full_name: string
+          id: string
+          phone: string | null
+          specialty: string | null
+          status: Database["public"]["Enums"]["collaborator_status"]
+          unit_id: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          category?: Database["public"]["Enums"]["user_category"] | null
+          council?: string | null
+          council_number?: string | null
+          cpf: string
+          created_at?: string
+          email?: string | null
+          full_name: string
+          id?: string
+          phone?: string | null
+          specialty?: string | null
+          status?: Database["public"]["Enums"]["collaborator_status"]
+          unit_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["user_category"] | null
+          council?: string | null
+          council_number?: string | null
+          cpf?: string
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          id?: string
+          phone?: string | null
+          specialty?: string | null
+          status?: Database["public"]["Enums"]["collaborator_status"]
+          unit_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collaborators_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           category: Database["public"]["Enums"]["user_category"] | null
@@ -164,6 +223,122 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      shift_imports: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          details: Json | null
+          error_rows: number
+          file_name: string
+          id: string
+          total_rows: number
+          unit_id: string | null
+          valid_rows: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          details?: Json | null
+          error_rows?: number
+          file_name: string
+          id?: string
+          total_rows?: number
+          unit_id?: string | null
+          valid_rows?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          details?: Json | null
+          error_rows?: number
+          file_name?: string
+          id?: string
+          total_rows?: number
+          unit_id?: string | null
+          valid_rows?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_imports_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shifts: {
+        Row: {
+          cancel_reason: string | null
+          collaborator_id: string
+          created_at: string
+          created_by: string | null
+          end_time: string
+          id: string
+          import_id: string | null
+          notes: string | null
+          sector: string
+          shift_date: string
+          shift_type: string
+          source: string
+          start_time: string
+          status: Database["public"]["Enums"]["shift_status"]
+          unit_id: string
+          updated_at: string
+        }
+        Insert: {
+          cancel_reason?: string | null
+          collaborator_id: string
+          created_at?: string
+          created_by?: string | null
+          end_time: string
+          id?: string
+          import_id?: string | null
+          notes?: string | null
+          sector: string
+          shift_date: string
+          shift_type: string
+          source?: string
+          start_time: string
+          status?: Database["public"]["Enums"]["shift_status"]
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          cancel_reason?: string | null
+          collaborator_id?: string
+          created_at?: string
+          created_by?: string | null
+          end_time?: string
+          id?: string
+          import_id?: string | null
+          notes?: string | null
+          sector?: string
+          shift_date?: string
+          shift_type?: string
+          source?: string
+          start_time?: string
+          status?: Database["public"]["Enums"]["shift_status"]
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_collaborator_id_fkey"
+            columns: ["collaborator_id"]
+            isOneToOne: false
+            referencedRelation: "collaborators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shifts_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       units: {
         Row: {
@@ -255,11 +430,14 @@ export type Database = {
         Args: { _unit_id: string; _user_id: string }
         Returns: boolean
       }
+      normalize_cpf: { Args: { _cpf: string }; Returns: string }
       user_unit_ids: { Args: { _user_id: string }; Returns: string[] }
     }
     Enums: {
       app_role: "admin" | "gestor" | "profissional"
+      collaborator_status: "sem_login" | "solicitado" | "ativo"
       request_status: "pendente" | "aprovada" | "recusada"
+      shift_status: "ativo" | "cancelado"
       user_category:
         | "medico"
         | "enfermeiro"
@@ -394,7 +572,9 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "gestor", "profissional"],
+      collaborator_status: ["sem_login", "solicitado", "ativo"],
       request_status: ["pendente", "aprovada", "recusada"],
+      shift_status: ["ativo", "cancelado"],
       user_category: [
         "medico",
         "enfermeiro",
