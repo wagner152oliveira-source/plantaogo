@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Stethoscope, CheckCircle2, Upload, User as UserIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { listActiveUnits } from "@/lib/units.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,22 +57,11 @@ function RequestAccessPage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const fetchUnits = useServerFn(listActiveUnits);
 
-  const { data: units = [], isLoading: loadingUnits, error: unitsError } = useQuery({
-    queryKey: ["units"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("units")
-        .select("id,name")
-        .eq("active", true)
-        .order("name");
-
-      if (error) {
-        toast.error(`Erro ao carregar unidades: ${error.message}`);
-        throw error;
-      }
-      return data ?? [];
-    },
+  const { data: units = [], isLoading: loadingUnits } = useQuery({
+    queryKey: ["active-units"],
+    queryFn: () => fetchUnits(),
   });
 
   function update<K extends keyof typeof form>(k: K, v: string) {
@@ -246,11 +237,19 @@ function RequestAccessPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="unit_id">Unidade *</Label>
-                  <Select value={form.unit_id} onValueChange={(v) => update("unit_id", v)}>
+                  <Select
+                    value={form.unit_id}
+                    onValueChange={(v) => update("unit_id", v)}
+                    disabled={loadingUnits}
+                  >
                     <SelectTrigger id="unit_id">
                       <SelectValue
                         placeholder={
-                          units.length ? "Selecione a unidade" : "Nenhuma unidade cadastrada"
+                          loadingUnits
+                            ? "Carregando unidades..."
+                            : units.length
+                              ? "Selecione a unidade"
+                              : "Nenhuma unidade cadastrada"
                         }
                       />
                     </SelectTrigger>
