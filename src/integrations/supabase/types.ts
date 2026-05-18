@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       access_requests: {
         Row: {
+          avatar_url: string | null
           category: Database["public"]["Enums"]["user_category"] | null
           council: string | null
           cpf: string | null
@@ -31,8 +32,10 @@ export type Database = {
           reviewed_by: string | null
           specialty: string | null
           status: Database["public"]["Enums"]["request_status"]
+          unit_id: string | null
         }
         Insert: {
+          avatar_url?: string | null
           category?: Database["public"]["Enums"]["user_category"] | null
           council?: string | null
           cpf?: string | null
@@ -48,8 +51,10 @@ export type Database = {
           reviewed_by?: string | null
           specialty?: string | null
           status?: Database["public"]["Enums"]["request_status"]
+          unit_id?: string | null
         }
         Update: {
+          avatar_url?: string | null
           category?: Database["public"]["Enums"]["user_category"] | null
           council?: string | null
           cpf?: string | null
@@ -65,8 +70,17 @@ export type Database = {
           reviewed_by?: string | null
           specialty?: string | null
           status?: Database["public"]["Enums"]["request_status"]
+          unit_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "access_requests_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -103,6 +117,33 @@ export type Database = {
           phone?: string | null
           specialty?: string | null
           status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      units: {
+        Row: {
+          active: boolean
+          address: string | null
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          address?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          created_at?: string
+          id?: string
+          name?: string
           updated_at?: string
         }
         Relationships: []
