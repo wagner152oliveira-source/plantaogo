@@ -180,7 +180,7 @@ function SchedulePage() {
     return true;
   }), [shifts, fUnit, fSector, fCategory, fType, fStatus, fProfessional]);
 
-  // Group by date (YYYY-MM-DD)
+  // Group by date (YYYY-MM-DD) — merge night-shift segments that cross midnight
   const byDate = useMemo(() => {
     const m = new Map<string, Shift[]>();
     filtered.forEach(s => {
@@ -199,7 +199,39 @@ function SchedulePage() {
       arr.push(s);
       m.set(key, arr);
     });
-    return m;
+    // Mescla segmentos do mesmo colaborador no mesmo dia (ex.: 19:00–23:59 + 00:00–07:00 -> 19:00–07:00)
+    // Mantém turnos diurnos intactos; só funde quando há ao menos um segmento noturno.
+    const mergeKey = (s: Shift) => `${s.collaborator_id}|${s.unit_id}|${s.sector}|${s.shift_type}`;
+    const maxOf = (a: string, b: string) => (a > b ? a : b);
+    const merged = new Map<string, Shift[]>();
+    m.forEach((list, date) => {
+      const groups = new Map<string, Shift[]>();
+      const order: string[] = [];
+      list.forEach(s => {
+        const k = mergeKey(s);
+        if (!groups.has(k)) { groups.set(k, []); order.push(k); }
+        groups.get(k)!.push(s);
+      });
+      const out: Shift[] = [];
+      order.forEach(k => {
+        const segs = groups.get(k)!;
+        if (segs.length === 1) { out.push(segs[0]); return; }
+        const hasNight = segs.some(x => !isDaytime(x.start_time) || parseInt(x.start_time.slice(0,2),10) < 6);
+        if (!hasNight) { segs.forEach(x => out.push(x)); return; }
+        // pick the segment whose start is "evening" (>=18) as anchor; fall back to earliest by clock
+        const evening = segs.filter(x => parseInt(x.start_time.slice(0,2),10) >= 18);
+        const morning = segs.filter(x => parseInt(x.start_time.slice(0,2),10) < 12);
+        const startSeg = evening.length
+          ? evening.reduce((a, b) => (a.start_time < b.start_time ? a : b))
+          : segs.reduce((a, b) => (a.start_time < b.start_time ? a : b));
+        const endSeg = morning.length
+          ? morning.reduce((a, b) => (a.end_time > b.end_time ? a : b))
+          : segs.reduce((a, b) => (maxOf(a.end_time, b.end_time) === a.end_time ? a : b));
+        out.push({ ...startSeg, start_time: startSeg.start_time, end_time: endSeg.end_time });
+      });
+      merged.set(date, out);
+    });
+    return merged;
   }, [filtered]);
 
   // Build calendar grid
