@@ -89,6 +89,11 @@ export const validateShifts = createServerFn({ method: "POST" })
     const { data: unit } = await supabaseAdmin.from("units").select("id, name, active").eq("id", data.unitId).maybeSingle();
     if (!unit || !unit.active) throw new Error("Unidade inválida ou inativa");
 
+    const { data: sectorRows } = await supabaseAdmin.from("unit_sectors")
+      .select("name, active").eq("unit_id", data.unitId);
+    const activeSectorSet = new Set((sectorRows ?? []).filter((s: any) => s.active).map((s: any) => s.name.toLowerCase()));
+    const knownSectorSet = new Set((sectorRows ?? []).map((s: any) => s.name.toLowerCase()));
+
     const results: ValidationRow[] = [];
     const seen = new Map<string, number>();
 
