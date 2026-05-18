@@ -145,12 +145,15 @@ function ManualPage() {
   const canWrite = roles.includes("admin") || roles.includes("gestor");
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const [unitId, setUnitId] = useState<string>("");
+  const [sectors, setSectors] = useState<{ id: string; name: string }[]>([]);
+  const [sectorsLoading, setSectorsLoading] = useState(false);
   const [form, setForm] = useState<Form>(EMPTY);
   const [preview, setPreview] = useState<Segment[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const findFn = useServerFn(findCollaboratorByCpf);
   const commitFn = useServerFn(commitShifts);
+  const listSectorsFn = useServerFn(listSectors);
 
   useEffect(() => {
     (async () => {
@@ -167,6 +170,17 @@ function ManualPage() {
       if (list.length === 1) setUnitId(list[0].id);
     })();
   }, [user, roles]);
+
+  // Carrega setores ativos quando a unidade muda
+  useEffect(() => {
+    if (!unitId) { setSectors([]); return; }
+    setSectorsLoading(true);
+    setForm((f) => ({ ...f, sector: "" }));
+    listSectorsFn({ data: { unitId, onlyActive: true } })
+      .then((rows: any) => setSectors(rows.map((r: any) => ({ id: r.id, name: r.name }))))
+      .catch((e: any) => toast.error(e.message))
+      .finally(() => setSectorsLoading(false));
+  }, [unitId, listSectorsFn]);
 
   const onLookup = async () => {
     const cpf = form.cpf.replace(/\D/g, "");
