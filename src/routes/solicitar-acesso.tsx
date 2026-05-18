@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { Stethoscope, CheckCircle2 } from "lucide-react";
+import { Stethoscope, CheckCircle2, Upload, User as UserIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,27 +15,55 @@ export const Route = createFileRoute("/solicitar-acesso")({
   component: RequestAccessPage,
 });
 
+const cpfRegex = /^\d{11}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/;
+
 const schema = z.object({
   full_name: z.string().trim().min(2, "Nome obrigatório").max(200),
   email: z.string().trim().email("E-mail inválido").max(255),
-  cpf: z.string().trim().max(20).optional().or(z.literal("")),
+  cpf: z.string().trim().regex(cpfRegex, "CPF inválido (11 dígitos)"),
+  unit_id: z.string().uuid("Selecione uma unidade"),
   category: z.enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"]).optional(),
-  specialty: z.string().trim().max(100).optional().or(z.literal("")),
   council: z.string().trim().max(50).optional().or(z.literal("")),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   reason: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 
+type Unit = { id: string; name: string };
+
 function RequestAccessPage() {
   const [form, setForm] = useState({
-    full_name: "", email: "", cpf: "", category: "" as string,
-    specialty: "", council: "", phone: "", reason: "",
+    full_name: "", email: "", cpf: "", unit_id: "", category: "" as string,
+    council: "", phone: "", reason: "",
   });
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    supabase.from("units").select("id,name").eq("active", true).order("name")
+      .then(({ data }) => setUnits(data ?? []));
+  }, []);
 
   function update<K extends keyof typeof form>(k: K, v: string) {
     setForm((s) => ({ ...s, [k]: v }));
+  }
+
+  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) {
+      toast.error("Selecione uma imagem");
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      toast.error("Imagem deve ter no máximo 5MB");
+      return;
+    }
+    setAvatarFile(f);
+    setAvatarPreview(URL.createObjectURL(f));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -49,15 +77,32 @@ function RequestAccessPage() {
       return;
     }
     setLoading(true);
+
+    let avatar_url: string | null = null;
+    if (avatarFile) {
+      const ext = avatarFile.name.split(".").pop() ?? "jpg";
+      const path = `requests/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from("avatars").upload(path, avatarFile, {
+        contentType: avatarFile.type,
+      });
+      if (upErr) {
+        setLoading(false);
+        toast.error("Erro ao enviar foto: " + upErr.message);
+        return;
+      }
+      avatar_url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+    }
+
     const { error } = await supabase.from("access_requests").insert({
       full_name: parsed.data.full_name,
       email: parsed.data.email,
-      cpf: parsed.data.cpf || null,
+      cpf: parsed.data.cpf,
+      unit_id: parsed.data.unit_id,
       category: parsed.data.category ?? null,
-      specialty: parsed.data.specialty || null,
       council: parsed.data.council || null,
       phone: parsed.data.phone || null,
       reason: parsed.data.reason || null,
+      avatar_url,
       status: "pendente",
     });
     setLoading(false);
@@ -101,6 +146,24 @@ function RequestAccessPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Avatar uploader */}
+              <div className="flex items-center gap-4">
+                <div className="h-20 w-20 rounded-full bg-muted overflow-hidden flex items-center justify-center border">
+                  {avatarPreview ? (
+                    <img src={avatarPreview} alt="Pré-visualização" className="h-full w-full object-cover" />
+                  ) : (
+                    <UserIcon className="h-8 w-8 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+                  <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                    <Upload className="h-4 w-4 mr-2" /> Foto de perfil
+                  </Button>
+                  <p className="text-xs text-muted-foreground">PNG ou JPG, até 5MB.</p>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="full_name">Nome completo *</Label>
@@ -115,8 +178,21 @@ function RequestAccessPage() {
                   <Input id="phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="cpf">CPF</Label>
-                  <Input id="cpf" value={form.cpf} onChange={(e) => update("cpf", e.target.value)} />
+                  <Label htmlFor="cpf">CPF *</Label>
+                  <Input id="cpf" value={form.cpf} onChange={(e) => update("cpf", e.target.value)} placeholder="000.000.000-00" required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="unit_id">Unidade *</Label>
+                  <Select value={form.unit_id} onValueChange={(v) => update("unit_id", v)}>
+                    <SelectTrigger id="unit_id">
+                      <SelectValue placeholder={units.length ? "Selecione a unidade" : "Nenhuma unidade cadastrada"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {units.map((u) => (
+                        <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="category">Categoria</Label>
@@ -131,11 +207,7 @@ function RequestAccessPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="specialty">Especialidade</Label>
-                  <Input id="specialty" value={form.specialty} onChange={(e) => update("specialty", e.target.value)} />
-                </div>
-                <div className="space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="council">Conselho (ex: CRM-SP 12345)</Label>
                   <Input id="council" value={form.council} onChange={(e) => update("council", e.target.value)} />
                 </div>
