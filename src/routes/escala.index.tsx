@@ -435,3 +435,27 @@ function ShiftChip({ shift, onClick, expanded }: { shift: Shift; onClick: () => 
     </Tooltip>
   );
 }
+
+function ShiftGroup({ label, icon, tone, shifts, max, onPick, onMore }: {
+  label: string; icon: string; tone: "warning" | "info";
+  shifts: Shift[]; max: number; onPick: (s: Shift) => void; onMore: () => void;
+}) {
+  if (shifts.length === 0) return null;
+  const toneClass = tone === "warning" ? "text-warning border-warning/30 bg-warning/5" : "text-info border-info/30 bg-info/5";
+  return (
+    <div className={cn("rounded border px-1 py-0.5", toneClass)}>
+      <div className="flex items-center justify-between">
+        <span className="text-[9px] font-semibold uppercase">{icon} {label}</span>
+        <span className="text-[9px] opacity-70">{shifts.length}</span>
+      </div>
+      <div className="flex flex-col gap-0.5 mt-0.5">
+        {shifts.slice(0, max).map(s => <ShiftChip key={s.id} shift={s} onClick={() => onPick(s)} />)}
+        {shifts.length > max && (
+          <button onClick={onMore} className="text-[9px] text-primary hover:underline text-left">
+            +{shifts.length - max} ver mais
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
