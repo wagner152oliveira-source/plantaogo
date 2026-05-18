@@ -59,7 +59,9 @@ export const getRouter = () => {
     routeTree,
     context: {},
     scrollRestoration: true,
+    // Pré-carrega rotas no hover/focus para navegação instantânea
     defaultPreload: "intent",
+    defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 30_000,
     defaultPendingMs: 200,
     defaultPendingMinMs: 0,
