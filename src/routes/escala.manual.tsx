@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Save, X, Search } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Save, Search, Eye, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,7 +17,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/escala/manual")({
   component: ManualPage,
-  head: () => ({ meta: [{ title: "Cadastrar Plantão — PlantãoGo" }] }),
+  head: () => ({ meta: [{ title: "Cadastrar Plantão Manual — PlantãoGo" }] }),
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/login" });
@@ -31,26 +32,108 @@ const CATEGORIES = [
   { value: "outro", label: "Outro" },
 ];
 
-type DraftShift = {
-  cpf: string; full_name: string; category: string; sector: string;
-  shift_date: string; start_time: string; end_time: string; shift_type: string;
-  notes?: string; council?: string; council_number?: string; specialty?: string; phone?: string; email?: string;
+const WEEKDAYS = [
+  { value: 0, label: "Dom" },
+  { value: 1, label: "Seg" },
+  { value: 2, label: "Ter" },
+  { value: 3, label: "Qua" },
+  { value: 4, label: "Qui" },
+  { value: 5, label: "Sex" },
+  { value: 6, label: "Sáb" },
+];
+
+const DURATIONS = [
+  { value: "6", label: "6 horas" },
+  { value: "12", label: "12 horas" },
+  { value: "24", label: "24 horas" },
+];
+
+const now = new Date();
+
+type Form = {
+  cpf: string;
+  full_name: string;
+  category: string;
+  sector: string;
+  month: number;
+  year: number;
+  weekdays: number[];
+  start_time: string;
+  duration: "6" | "12" | "24";
+  shift_type: string;
+  notes: string;
   exists?: boolean;
 };
 
-const EMPTY: DraftShift = {
+const EMPTY: Form = {
   cpf: "", full_name: "", category: "enfermeiro", sector: "",
-  shift_date: "", start_time: "", end_time: "", shift_type: "diurno",
-  notes: "", council: "", council_number: "", specialty: "", phone: "", email: "",
+  month: now.getMonth() + 1, year: now.getFullYear(), weekdays: [],
+  start_time: "07:00", duration: "12", shift_type: "diurno", notes: "",
 };
+
+function addMinutes(time: string, mins: number) {
+  const [h, m] = time.split(":").map(Number);
+  const total = h * 60 + m + mins;
+  const hh = Math.floor((total % (24 * 60)) / 60);
+  const mm = total % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+function daysInMonth(year: number, month: number) {
+  return new Date(year, month, 0).getDate();
+}
+
+function fmtDate(y: number, m: number, d: number) {
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+type Segment = {
+  shift_date: string;
+  start_time: string;
+  end_time: string;
+  weekday: number;
+  duration: string;
+  spans?: boolean;
+};
+
+function expandSegments(form: Form): Segment[] {
+  const out: Segment[] = [];
+  const dur = parseInt(form.duration, 10);
+  const total = daysInMonth(form.year, form.month);
+  for (let d = 1; d <= total; d++) {
+    const dt = new Date(form.year, form.month - 1, d);
+    const wd = dt.getDay();
+    if (!form.weekdays.includes(wd)) continue;
+    const dateStr = fmtDate(form.year, form.month, d);
+    if (dur === 24) {
+      // split into d 07:00-23:59 + d+1 00:00-(start)
+      out.push({ shift_date: dateStr, start_time: form.start_time, end_time: "23:59", weekday: wd, duration: "24h (parte 1)", spans: true });
+      const next = new Date(form.year, form.month - 1, d + 1);
+      const nextStr = fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
+      out.push({ shift_date: nextStr, start_time: "00:00", end_time: form.start_time === "00:00" ? "23:59" : form.start_time, weekday: next.getDay(), duration: "24h (parte 2)", spans: true });
+    } else {
+      const end = addMinutes(form.start_time, dur * 60);
+      if (end <= form.start_time) {
+        // crosses midnight (e.g. 12h starting 19:00 -> 07:00 next day)
+        out.push({ shift_date: dateStr, start_time: form.start_time, end_time: "23:59", weekday: wd, duration: `${dur}h (parte 1)`, spans: true });
+        const next = new Date(form.year, form.month - 1, d + 1);
+        const nextStr = fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
+        out.push({ shift_date: nextStr, start_time: "00:00", end_time: end, weekday: next.getDay(), duration: `${dur}h (parte 2)`, spans: true });
+      } else {
+        out.push({ shift_date: dateStr, start_time: form.start_time, end_time: end, weekday: wd, duration: `${dur}h` });
+      }
+    }
+  }
+  return out;
+}
 
 function ManualPage() {
   const { roles, user } = useAuth();
   const canWrite = roles.includes("admin") || roles.includes("gestor");
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const [unitId, setUnitId] = useState<string>("");
-  const [form, setForm] = useState<DraftShift>(EMPTY);
-  const [drafts, setDrafts] = useState<DraftShift[]>([]);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [preview, setPreview] = useState<Segment[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const findFn = useServerFn(findCollaboratorByCpf);
@@ -78,59 +161,86 @@ function ManualPage() {
     try {
       const c = await findFn({ data: { cpf } });
       if (c) {
-        setForm((f) => ({
-          ...f, cpf, full_name: c.full_name, category: c.category ?? "enfermeiro",
-          council: c.council ?? "", council_number: c.council_number ?? "",
-          specialty: c.specialty ?? "", phone: c.phone ?? "", email: c.email ?? "", exists: true,
-        }));
+        setForm((f) => ({ ...f, cpf, full_name: c.full_name, category: c.category ?? f.category, exists: true }));
         toast.success(`Colaborador encontrado: ${c.full_name}`);
       } else {
         setForm((f) => ({ ...f, cpf, exists: false }));
-        toast.info("CPF não cadastrado — preencha os dados do colaborador");
+        toast.info("CPF não cadastrado — será criado como provisório");
       }
     } catch (e: any) { toast.error(e.message); }
   };
 
-  const addDraft = () => {
-    const cpf = form.cpf.replace(/\D/g, "");
-    const errors: string[] = [];
-    if (cpf.length !== 11) errors.push("CPF inválido");
-    if (!form.full_name.trim()) errors.push("Nome obrigatório");
-    if (!form.sector.trim()) errors.push("Setor obrigatório");
-    if (!form.shift_date.match(/^\d{4}-\d{2}-\d{2}$/)) errors.push("Data inválida");
-    if (!form.start_time.match(/^\d{2}:\d{2}$/)) errors.push("Hora início inválida");
-    if (!form.end_time.match(/^\d{2}:\d{2}$/)) errors.push("Hora término inválida");
-    if (form.start_time && form.end_time && form.end_time <= form.start_time) errors.push("Hora término > início");
-    if (errors.length) return toast.error(errors.join(" • "));
-    setDrafts((d) => [...d, { ...form, cpf }]);
-    setForm({ ...EMPTY, category: form.category, shift_type: form.shift_type });
-    toast.success("Plantão adicionado à lista");
+  const toggleWeekday = (wd: number) => {
+    setForm((f) => ({ ...f, weekdays: f.weekdays.includes(wd) ? f.weekdays.filter((x) => x !== wd) : [...f.weekdays, wd].sort() }));
   };
 
-  const removeDraft = (i: number) => setDrafts((d) => d.filter((_, idx) => idx !== i));
+  const validateForm = (): string[] => {
+    const errs: string[] = [];
+    if (!unitId) errs.push("Selecione a unidade");
+    const cpf = form.cpf.replace(/\D/g, "");
+    if (cpf.length !== 11) errs.push("CPF inválido");
+    if (form.full_name.trim().length < 2) errs.push("Nome obrigatório");
+    if (!CATEGORIES.find((c) => c.value === form.category)) errs.push("Categoria inválida");
+    if (!form.sector.trim()) errs.push("Setor obrigatório");
+    if (!form.month || !form.year) errs.push("Mês/ano obrigatórios");
+    if (!form.weekdays.length) errs.push("Selecione ao menos um dia da semana");
+    if (!/^\d{2}:\d{2}$/.test(form.start_time)) errs.push("Hora de início inválida");
+    if (!["6", "12", "24"].includes(form.duration)) errs.push("Duração obrigatória");
+    if (!form.shift_type.trim()) errs.push("Tipo de plantão obrigatório");
+    return errs;
+  };
 
-  const saveAll = async () => {
-    if (!unitId) return toast.error("Selecione a unidade");
-    if (!drafts.length) return toast.error("Adicione pelo menos um plantão");
+  const onPreview = () => {
+    const errs = validateForm();
+    if (errs.length) { toast.error(errs.join(" • ")); setPreview(null); return; }
+    const segs = expandSegments(form);
+    if (!segs.length) { toast.warning("Nenhuma data gerada para esse mês e dias da semana"); setPreview([]); return; }
+    setPreview(segs);
+  };
+
+  const onSave = async () => {
+    const errs = validateForm();
+    if (errs.length) return toast.error(errs.join(" • "));
+    const segs = preview ?? expandSegments(form);
+    if (!segs.length) return toast.error("Nenhuma data a salvar");
     setBusy(true);
     try {
-      const res = await commitFn({ data: { unitId, source: "manual", rows: drafts as any } });
-      toast.success(`${res.created} plantões salvos${res.skipped ? ` (${res.skipped} duplicados ignorados)` : ""}`);
-      if (res.errors.length) toast.error(`${res.errors.length} falhas: ${res.errors.map((e) => e.error).join(", ")}`);
-      setDrafts([]);
+      const cpf = form.cpf.replace(/\D/g, "");
+      const rows = segs.map((s) => ({
+        cpf,
+        full_name: form.full_name.trim(),
+        category: form.category,
+        sector: form.sector.trim(),
+        shift_date: s.shift_date,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        shift_type: form.shift_type.trim(),
+        notes: form.notes || null,
+      }));
+      const res = await commitFn({ data: { unitId, source: "manual", rows: rows as any } });
+      const parts = [`${res.created} plantões criados`];
+      if (res.skipped) parts.push(`${res.skipped} duplicados ignorados`);
+      if (res.errors.length) parts.push(`${res.errors.length} com conflito`);
+      toast.success(parts.join(" • "));
+      if (res.errors.length) toast.warning(res.errors.slice(0, 3).map((e) => e.error).join(" | "));
+      setPreview(null);
+      setForm({ ...EMPTY, month: form.month, year: form.year });
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
 
-  if (!canWrite) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Sem permissão.</CardContent></Card>;
+  const years = useMemo(() => {
+    const y = now.getFullYear();
+    return [y - 1, y, y + 1, y + 2];
+  }, []);
 
-  const set = (k: keyof DraftShift) => (e: any) => setForm((f) => ({ ...f, [k]: e.target ? e.target.value : e }));
+  if (!canWrite) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Sem permissão.</CardContent></Card>;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Cadastrar Plantão Manual</h1>
-        <p className="text-muted-foreground text-sm mt-1">Adicione um ou vários plantões antes de salvar.</p>
+        <p className="text-muted-foreground text-sm mt-1">Cadastro mensal por dias fixos da semana.</p>
       </div>
 
       <Card>
@@ -144,13 +254,13 @@ function ManualPage() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Novo plantão</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Dados do plantão</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
               <Label>CPF *</Label>
               <div className="flex gap-2 mt-1">
-                <Input value={form.cpf} onChange={set("cpf")} placeholder="000.000.000-00" maxLength={14} />
+                <Input value={form.cpf} onChange={(e) => setForm((f) => ({ ...f, cpf: e.target.value }))} placeholder="000.000.000-00" maxLength={14} />
                 <Button type="button" variant="outline" size="icon" onClick={onLookup}><Search className="h-4 w-4" /></Button>
               </div>
               {form.exists === true && <p className="text-xs text-success mt-1">Colaborador existente</p>}
@@ -158,10 +268,10 @@ function ManualPage() {
             </div>
             <div className="sm:col-span-2">
               <Label>Nome completo *</Label>
-              <Input className="mt-1" value={form.full_name} onChange={set("full_name")} maxLength={200} />
+              <Input className="mt-1" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} maxLength={200} />
             </div>
             <div>
-              <Label>Categoria *</Label>
+              <Label>Categoria profissional *</Label>
               <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
@@ -169,67 +279,113 @@ function ManualPage() {
             </div>
             <div>
               <Label>Setor *</Label>
-              <Input className="mt-1" value={form.sector} onChange={set("sector")} maxLength={100} />
+              <Input className="mt-1" value={form.sector} onChange={(e) => setForm((f) => ({ ...f, sector: e.target.value }))} maxLength={100} />
             </div>
             <div>
               <Label>Tipo de plantão *</Label>
-              <Input className="mt-1" value={form.shift_type} onChange={set("shift_type")} maxLength={50} />
+              <Input className="mt-1" value={form.shift_type} onChange={(e) => setForm((f) => ({ ...f, shift_type: e.target.value }))} maxLength={50} />
+            </div>
+
+            <div>
+              <Label>Mês *</Label>
+              <Select value={String(form.month)} onValueChange={(v) => setForm((f) => ({ ...f, month: parseInt(v, 10) }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <SelectItem key={m} value={String(m)}>{String(m).padStart(2, "0")}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
-              <Label>Data *</Label>
-              <Input type="date" className="mt-1" value={form.shift_date} onChange={set("shift_date")} />
+              <Label>Ano *</Label>
+              <Select value={String(form.year)} onValueChange={(v) => setForm((f) => ({ ...f, year: parseInt(v, 10) }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>{years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+              </Select>
             </div>
             <div>
-              <Label>Início *</Label>
-              <Input type="time" className="mt-1" value={form.start_time} onChange={set("start_time")} />
+              <Label>Hora de início *</Label>
+              <Input type="time" className="mt-1" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} />
             </div>
             <div>
-              <Label>Término *</Label>
-              <Input type="time" className="mt-1" value={form.end_time} onChange={set("end_time")} />
+              <Label>Duração *</Label>
+              <Select value={form.duration} onValueChange={(v) => setForm((f) => ({ ...f, duration: v as Form["duration"] }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>{DURATIONS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                Término: <strong>{form.duration === "24" ? form.start_time : addMinutes(form.start_time, parseInt(form.duration, 10) * 60)}</strong>
+                {form.duration === "24" && " (dia seguinte)"}
+              </p>
             </div>
-            <div className="sm:col-span-3">
-              <Label>Observações</Label>
-              <Textarea className="mt-1" value={form.notes ?? ""} onChange={set("notes")} maxLength={500} rows={2} />
-            </div>
-            <div><Label>Conselho</Label><Input className="mt-1" value={form.council ?? ""} onChange={set("council")} maxLength={50} /></div>
-            <div><Label>Nº Conselho</Label><Input className="mt-1" value={form.council_number ?? ""} onChange={set("council_number")} maxLength={50} /></div>
-            <div><Label>Especialidade</Label><Input className="mt-1" value={form.specialty ?? ""} onChange={set("specialty")} maxLength={100} /></div>
-            <div><Label>Telefone</Label><Input className="mt-1" value={form.phone ?? ""} onChange={set("phone")} maxLength={30} /></div>
-            <div><Label>E-mail</Label><Input className="mt-1" type="email" value={form.email ?? ""} onChange={set("email")} maxLength={255} /></div>
           </div>
-          <div className="flex justify-end">
-            <Button type="button" onClick={addDraft}><Plus className="h-4 w-4 mr-2" />Adicionar à lista</Button>
+
+          <div>
+            <Label>Dias fixos da semana *</Label>
+            <div className="flex flex-wrap gap-3 mt-2">
+              {WEEKDAYS.map((w) => (
+                <label key={w.value} className="flex items-center gap-2 border rounded-md px-3 py-2 cursor-pointer hover:bg-muted/50">
+                  <Checkbox checked={form.weekdays.includes(w.value)} onCheckedChange={() => toggleWeekday(w.value)} />
+                  <span className="text-sm">{w.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label>Observações</Label>
+            <Textarea className="mt-1" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} maxLength={500} rows={2} />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onPreview}><Eye className="h-4 w-4 mr-2" />Pré-visualizar</Button>
+            <Button type="button" onClick={onSave} disabled={busy}><Save className="h-4 w-4 mr-2" />Salvar escala mensal</Button>
           </div>
         </CardContent>
       </Card>
 
-      {drafts.length > 0 && (
+      {preview && (
         <Card>
-          <CardHeader><CardTitle className="text-base">Plantões a salvar ({drafts.length})</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              Prévia — {preview.length} plantão(ões)
+              {preview.some((s) => s.spans) && <Badge variant="secondary" className="gap-1"><AlertTriangle className="h-3 w-3" /> turnos que cruzam a meia-noite são divididos</Badge>}
+            </CardTitle>
+          </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto border rounded-md">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs uppercase">
-                  <tr><th className="p-2">CPF</th><th className="p-2">Nome</th><th className="p-2">Data</th><th className="p-2">Horário</th><th className="p-2">Setor</th><th className="p-2">Tipo</th><th></th></tr>
-                </thead>
-                <tbody>
-                  {drafts.map((d, i) => (
-                    <tr key={i} className="border-t">
-                      <td className="p-2">{d.cpf}{d.exists && <Badge variant="secondary" className="ml-2">existente</Badge>}</td>
-                      <td className="p-2">{d.full_name}</td>
-                      <td className="p-2">{d.shift_date}</td>
-                      <td className="p-2">{d.start_time}–{d.end_time}</td>
-                      <td className="p-2">{d.sector}</td>
-                      <td className="p-2">{d.shift_type}</td>
-                      <td className="p-2 text-right"><Button size="sm" variant="ghost" onClick={() => removeDraft(i)}><X className="h-4 w-4" /></Button></td>
+            {preview.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhuma data gerada.</p>
+            ) : (
+              <div className="overflow-x-auto border rounded-md max-h-96">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 text-left text-xs uppercase sticky top-0">
+                    <tr>
+                      <th className="p-2">Data</th>
+                      <th className="p-2">Dia</th>
+                      <th className="p-2">Início</th>
+                      <th className="p-2">Término</th>
+                      <th className="p-2">Duração</th>
+                      <th className="p-2">Setor</th>
+                      <th className="p-2">Colaborador</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex justify-end mt-4">
-              <Button onClick={saveAll} disabled={busy}><Save className="h-4 w-4 mr-2" />Salvar todos</Button>
-            </div>
+                  </thead>
+                  <tbody>
+                    {preview.map((s, i) => (
+                      <tr key={i} className="border-t">
+                        <td className="p-2">{s.shift_date.split("-").reverse().join("/")}</td>
+                        <td className="p-2">{WEEKDAYS[s.weekday].label}</td>
+                        <td className="p-2">{s.start_time}</td>
+                        <td className="p-2">{s.end_time}</td>
+                        <td className="p-2">{s.duration}</td>
+                        <td className="p-2">{form.sector}</td>
+                        <td className="p-2">{form.full_name}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
