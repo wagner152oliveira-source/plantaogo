@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as UnidadesRouteImport } from './routes/unidades'
 import { Route as TrocasRouteImport } from './routes/trocas'
 import { Route as SolicitarAcessoRouteImport } from './routes/solicitar-acesso'
+import { Route as SolicitacoesRouteImport } from './routes/solicitacoes'
 import { Route as ProfissionaisRouteImport } from './routes/profissionais'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as EscalaRouteImport } from './routes/escala'
@@ -31,6 +32,11 @@ const TrocasRoute = TrocasRouteImport.update({
 const SolicitarAcessoRoute = SolicitarAcessoRouteImport.update({
   id: '/solicitar-acesso',
   path: '/solicitar-acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolicitacoesRoute = SolicitacoesRouteImport.update({
+  id: '/solicitacoes',
+  path: '/solicitacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfissionaisRoute = ProfissionaisRouteImport.update({
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/escala': typeof EscalaRoute
   '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/escala': typeof EscalaRoute
   '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/escala': typeof EscalaRoute
   '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/escala'
     | '/login'
     | '/profissionais'
+    | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/escala'
     | '/login'
     | '/profissionais'
+    | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/escala'
     | '/login'
     | '/profissionais'
+    | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   EscalaRoute: typeof EscalaRoute
   LoginRoute: typeof LoginRoute
   ProfissionaisRoute: typeof ProfissionaisRoute
+  SolicitacoesRoute: typeof SolicitacoesRoute
   SolicitarAcessoRoute: typeof SolicitarAcessoRoute
   TrocasRoute: typeof TrocasRoute
   UnidadesRoute: typeof UnidadesRoute
@@ -155,6 +168,13 @@ declare module '@tanstack/react-router' {
       path: '/solicitar-acesso'
       fullPath: '/solicitar-acesso'
       preLoaderRoute: typeof SolicitarAcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solicitacoes': {
+      id: '/solicitacoes'
+      path: '/solicitacoes'
+      fullPath: '/solicitacoes'
+      preLoaderRoute: typeof SolicitacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profissionais': {
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   EscalaRoute: EscalaRoute,
   LoginRoute: LoginRoute,
   ProfissionaisRoute: ProfissionaisRoute,
+  SolicitacoesRoute: SolicitacoesRoute,
   SolicitarAcessoRoute: SolicitarAcessoRoute,
   TrocasRoute: TrocasRoute,
   UnidadesRoute: UnidadesRoute,
