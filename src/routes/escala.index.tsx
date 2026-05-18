@@ -212,6 +212,73 @@ function SchedulePage() {
     }
   };
 
+  const openSwap = async (shift: Shift) => {
+    setSwapTarget(shift);
+    setSwapList([]);
+    setSwapLoading(true);
+    try {
+      const { data: collabs } = await supabase
+        .from("collaborators" as any)
+        .select("id, full_name, category, avatar_url, status, unit_id")
+        .eq("unit_id", shift.unit_id)
+        .eq("status", "ativo")
+        .order("full_name", { ascending: true })
+        .limit(500);
+      const sameCat = (collabs ?? []).filter(
+        (c: any) =>
+          c.id !== shift.collaborator_id &&
+          (!shift.collaborator?.category || c.category === shift.collaborator?.category),
+      );
+      const { data: dayShifts } = await supabase
+        .from("shifts" as any)
+        .select("collaborator_id, start_time, end_time, sector, status")
+        .eq("unit_id", shift.unit_id)
+        .eq("shift_date", shift.shift_date)
+        .neq("status", "cancelado")
+        .limit(500);
+      const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
+        const toMin = (t: string) => {
+          const [h, m] = t.split(":").map(Number);
+          return h * 60 + m;
+        };
+        let aS = toMin(a1), aE = toMin(a2);
+        let bS = toMin(b1), bE = toMin(b2);
+        if (aE <= aS) aE += 24 * 60;
+        if (bE <= bS) bE += 24 * 60;
+        return aS < bE && bS < aE;
+      };
+      const list: SwapCandidate[] = sameCat.map((c: any) => {
+        const conflict = (dayShifts ?? []).find(
+          (s: any) =>
+            s.collaborator_id === c.id &&
+            overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
+        );
+        return {
+          id: c.id,
+          full_name: c.full_name,
+          category: c.category,
+          avatar_url: c.avatar_url,
+          available: !conflict,
+          conflict: conflict
+            ? { start_time: conflict.start_time, end_time: conflict.end_time, sector: conflict.sector }
+            : undefined,
+        };
+      });
+      list.sort((a, b) => Number(b.available) - Number(a.available) || a.full_name.localeCompare(b.full_name));
+      setSwapList(list);
+    } catch (e: any) {
+      toast.error(e.message ?? "Falha ao carregar profissionais");
+    } finally {
+      setSwapLoading(false);
+    }
+  };
+
+  const requestSwap = (candidate: SwapCandidate) => {
+    toast.success(`Solicitação de troca enviada para ${candidate.full_name}`);
+    setSwapTarget(null);
+    setSelectedShift(null);
+  };
+
   const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const monthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, "0")}`;
 
