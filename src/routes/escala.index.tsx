@@ -272,12 +272,24 @@ function SchedulePage() {
                     const isToday = c.date!.toDateString() === today.toDateString();
                     const diurnos = dayShifts.filter(s => isDaytime(s.start_time));
                     const noturnos = dayShifts.filter(s => !isDaytime(s.start_time));
+                    return (
                       <div key={c.key} className={cn("border rounded-md p-3", isToday && "border-primary")}>
                         <div className="flex items-center justify-between mb-2">
                           <div className="font-medium text-sm">{c.date!.getDate()} {MONTHS[month].slice(0, 3)} · {WEEKDAYS[c.date!.getDay()]}</div>
                           <Badge variant="secondary">{dayShifts.length}</Badge>
                         </div>
-                        <div className="space-y-1.5">{dayShifts.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                        {diurnos.length > 0 && (
+                          <div className="mb-2">
+                            <div className="text-[10px] uppercase font-semibold text-warning mb-1">☀ Diurno ({diurnos.length})</div>
+                            <div className="space-y-1">{diurnos.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                          </div>
+                        )}
+                        {noturnos.length > 0 && (
+                          <div>
+                            <div className="text-[10px] uppercase font-semibold text-info mb-1">☾ Noturno ({noturnos.length})</div>
+                            <div className="space-y-1">{noturnos.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
