@@ -76,6 +76,7 @@ type Form = {
   start_time: string;
   duration: "6" | "12" | "24";
   shift_type: string;
+  shifts_count: number;
   notes: string;
   exists?: boolean;
 };
@@ -84,7 +85,7 @@ const EMPTY: Form = {
   cpf: "", full_name: "", category: "enfermeiro", sector: "",
   month: now.getMonth() + 1, year: now.getFullYear(),
   start_day: 1, profile: "fixed_weekdays", weekdays: [1, 2, 3, 4, 5], free_dates: [],
-  start_time: "07:00", duration: "12", shift_type: "diurno", notes: "",
+  start_time: "07:00", duration: "12", shift_type: "diurno", shifts_count: 0, notes: "",
 };
 
 function addMinutes(time: string, mins: number) {
@@ -169,7 +170,8 @@ function expandSegments(form: Form): Segment[] {
   const out: Segment[] = [];
   const duration = effectiveDuration(form);
   const dur = parseInt(duration, 10);
-  const days = computeDays(form);
+  let days = computeDays(form);
+  if (form.shifts_count && form.shifts_count > 0) days = days.slice(0, form.shifts_count);
   for (const d of days) {
     const dt = new Date(form.year, form.month - 1, d);
     const wd = dt.getDay();
@@ -508,6 +510,23 @@ function ManualPage() {
               )}
             </div>
           )}
+
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <Label>Quantidade de plantões no mês</Label>
+              <Input
+                type="number"
+                min={0}
+                max={daysInMonth(form.year, form.month)}
+                className="mt-1"
+                value={form.shifts_count}
+                onChange={(e) => setForm((f) => ({ ...f, shifts_count: Math.max(0, parseInt(e.target.value || "0", 10) || 0) }))}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Limita o total de plantões gerados pelo perfil. <strong>0 = sem limite</strong> (usa todas as datas do perfil).
+              </p>
+            </div>
+          </div>
 
           <div>
             <Label>Observações</Label>
