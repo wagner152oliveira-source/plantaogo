@@ -111,6 +111,9 @@ function AppShell() {
   const navigate = useNavigate();
   const { session, roles, profile, loading } = useAuth();
   const isPublic = PUBLIC_PATHS.has(location.pathname);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
+
 
   useEffect(() => {
     if (loading) return;
