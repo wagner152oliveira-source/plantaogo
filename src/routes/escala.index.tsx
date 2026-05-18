@@ -157,6 +157,19 @@ function SchedulePage() {
   const cancelFnRpc = useServerFn(cancelShift);
   const bulkFn = useServerFn(bulkDeleteShifts);
 
+  // Troca de plantão
+  type SwapCandidate = {
+    id: string;
+    full_name: string;
+    category: string | null;
+    avatar_url: string | null;
+    available: boolean;
+    conflict?: { start_time: string; end_time: string; sector: string };
+  };
+  const [swapTarget, setSwapTarget] = useState<Shift | null>(null);
+  const [swapList, setSwapList] = useState<SwapCandidate[]>([]);
+  const [swapLoading, setSwapLoading] = useState(false);
+
   const load = async () => {
     setLoading(true);
     const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
