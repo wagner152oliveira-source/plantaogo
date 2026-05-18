@@ -386,7 +386,7 @@ function SchedulePage() {
                           <td className="py-2 pr-4"><Badge variant={s.status === "ativo" ? "default" : "secondary"}>{s.status}</Badge></td>
                           <td className="py-2 pr-4 text-right" onClick={e => e.stopPropagation()}>
                             {canWrite && s.status === "ativo" && (
-                              <Button size="sm" variant="ghost" onClick={() => onCancel(s.id)}><X className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" onClick={() => { setCancelTarget(s); setCancelReason(""); }}><X className="h-4 w-4" /></Button>
                             )}
                           </td>
                         </tr>
