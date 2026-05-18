@@ -292,12 +292,6 @@ function SchedulePage() {
       setSwapLoading(false);
     }
   };
-    } catch (e: any) {
-      toast.error(e.message ?? "Falha ao carregar profissionais");
-    } finally {
-      setSwapLoading(false);
-    }
-  };
 
   const requestSwap = (candidate: SwapCandidate) => {
     toast.success(`Solicitação de troca enviada para ${candidate.full_name}`);
