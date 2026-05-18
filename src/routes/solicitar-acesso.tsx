@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Stethoscope, CheckCircle2, Upload, User as UserIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,21 +50,28 @@ function RequestAccessPage() {
     phone: "",
     reason: "",
   });
-  const [units, setUnits] = useState<Unit[]>([]);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    supabase
-      .from("units")
-      .select("id,name")
-      .eq("active", true)
-      .order("name")
-      .then(({ data }) => setUnits(data ?? []));
-  }, []);
+  const { data: units = [], isLoading: loadingUnits, error: unitsError } = useQuery({
+    queryKey: ["units"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("units")
+        .select("id,name")
+        .eq("active", true)
+        .order("name");
+
+      if (error) {
+        toast.error(`Erro ao carregar unidades: ${error.message}`);
+        throw error;
+      }
+      return data ?? [];
+    },
+  });
 
   function update<K extends keyof typeof form>(k: K, v: string) {
     setForm((s) => ({ ...s, [k]: v }));
