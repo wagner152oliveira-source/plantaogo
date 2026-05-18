@@ -163,6 +163,8 @@ function SchedulePage() {
     full_name: string;
     category: string | null;
     avatar_url: string | null;
+    unit_id: string | null;
+    unit_name: string | null;
     available: boolean;
     conflict?: { start_time: string; end_time: string; sector: string };
   };
