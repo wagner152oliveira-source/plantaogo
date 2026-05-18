@@ -57,7 +57,7 @@ type Form = {
   sector: string;
   month: number;
   year: number;
-  weekdays: number[];
+  shifts_count: number;
   start_time: string;
   duration: "6" | "12" | "24";
   shift_type: string;
@@ -67,7 +67,7 @@ type Form = {
 
 const EMPTY: Form = {
   cpf: "", full_name: "", category: "enfermeiro", sector: "",
-  month: now.getMonth() + 1, year: now.getFullYear(), weekdays: [],
+  month: now.getMonth() + 1, year: now.getFullYear(), shifts_count: 10,
   start_time: "07:00", duration: "12", shift_type: "diurno", notes: "",
 };
 
@@ -96,14 +96,26 @@ type Segment = {
   spans?: boolean;
 };
 
+/** Distribui N plantões uniformemente ao longo do mês. */
+function distributeDays(year: number, month: number, count: number): number[] {
+  const total = daysInMonth(year, month);
+  const n = Math.max(1, Math.min(count, total));
+  const days: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = Math.round(((i + 0.5) * total) / n);
+    days.push(Math.max(1, Math.min(total, d)));
+  }
+  // remove eventuais duplicatas por arredondamento
+  return Array.from(new Set(days));
+}
+
 function expandSegments(form: Form): Segment[] {
   const out: Segment[] = [];
   const dur = parseInt(form.duration, 10);
-  const total = daysInMonth(form.year, form.month);
-  for (let d = 1; d <= total; d++) {
+  const days = distributeDays(form.year, form.month, form.shifts_count);
+  for (const d of days) {
     const dt = new Date(form.year, form.month - 1, d);
     const wd = dt.getDay();
-    if (!form.weekdays.includes(wd)) continue;
     const dateStr = fmtDate(form.year, form.month, d);
     if (dur === 24) {
       // split into d 07:00-23:59 + d+1 00:00-(start)
@@ -170,10 +182,6 @@ function ManualPage() {
     } catch (e: any) { toast.error(e.message); }
   };
 
-  const toggleWeekday = (wd: number) => {
-    setForm((f) => ({ ...f, weekdays: f.weekdays.includes(wd) ? f.weekdays.filter((x) => x !== wd) : [...f.weekdays, wd].sort() }));
-  };
-
   const validateForm = (): string[] => {
     const errs: string[] = [];
     if (!unitId) errs.push("Selecione a unidade");
@@ -183,7 +191,8 @@ function ManualPage() {
     if (!CATEGORIES.find((c) => c.value === form.category)) errs.push("Categoria inválida");
     if (!form.sector.trim()) errs.push("Setor obrigatório");
     if (!form.month || !form.year) errs.push("Mês/ano obrigatórios");
-    if (!form.weekdays.length) errs.push("Selecione ao menos um dia da semana");
+    if (!form.shifts_count || form.shifts_count < 1) errs.push("Informe a quantidade de plantões");
+    if (form.shifts_count > daysInMonth(form.year, form.month)) errs.push("Quantidade maior que dias do mês");
     if (!/^\d{2}:\d{2}$/.test(form.start_time)) errs.push("Hora de início inválida");
     if (!["6", "12", "24"].includes(form.duration)) errs.push("Duração obrigatória");
     if (!form.shift_type.trim()) errs.push("Tipo de plantão obrigatório");
@@ -321,15 +330,20 @@ function ManualPage() {
             </div>
           </div>
 
-          <div>
-            <Label>Dias fixos da semana *</Label>
-            <div className="flex flex-wrap gap-3 mt-2">
-              {WEEKDAYS.map((w) => (
-                <label key={w.value} className="flex items-center gap-2 border rounded-md px-3 py-2 cursor-pointer hover:bg-muted/50">
-                  <Checkbox checked={form.weekdays.includes(w.value)} onCheckedChange={() => toggleWeekday(w.value)} />
-                  <span className="text-sm">{w.label}</span>
-                </label>
-              ))}
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <Label>Quantidade de plantões no mês *</Label>
+              <Input
+                type="number"
+                min={1}
+                max={daysInMonth(form.year, form.month)}
+                className="mt-1"
+                value={form.shifts_count}
+                onChange={(e) => setForm((f) => ({ ...f, shifts_count: Math.max(1, parseInt(e.target.value || "0", 10) || 0) }))}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Distribuídos uniformemente em {daysInMonth(form.year, form.month)} dias do mês.
+              </p>
             </div>
           </div>
 
