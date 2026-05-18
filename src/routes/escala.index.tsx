@@ -32,6 +32,9 @@ import {
   List,
   LayoutGrid,
   Trash2,
+  ArrowLeftRight,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
