@@ -303,7 +303,17 @@ function ManualPage() {
             </div>
             <div>
               <Label>Setor *</Label>
-              <Input className="mt-1" value={form.sector} onChange={(e) => setForm((f) => ({ ...f, sector: e.target.value }))} maxLength={100} />
+              <Select value={form.sector} onValueChange={(v) => setForm((f) => ({ ...f, sector: v }))} disabled={!unitId || sectorsLoading}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder={!unitId ? "Escolha a unidade primeiro" : sectorsLoading ? "Carregando..." : sectors.length ? "Selecione o setor" : "Nenhum setor ativo nesta unidade"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sectors.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {unitId && !sectorsLoading && sectors.length === 0 && (
+                <p className="text-xs text-warning mt-1">Cadastre setores ativos em Unidades para esta unidade.</p>
+              )}
             </div>
             <div>
               <Label>Tipo de plantão *</Label>
