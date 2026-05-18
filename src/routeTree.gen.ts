@@ -19,6 +19,9 @@ import { Route as EscalaRouteImport } from './routes/escala'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EscalaIndexRouteImport } from './routes/escala.index'
+import { Route as EscalaManualRouteImport } from './routes/escala.manual'
+import { Route as EscalaImportarRouteImport } from './routes/escala.importar'
 
 const UnidadesRoute = UnidadesRouteImport.update({
   id: '/unidades',
@@ -70,43 +73,66 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EscalaIndexRoute = EscalaIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EscalaRoute,
+} as any)
+const EscalaManualRoute = EscalaManualRouteImport.update({
+  id: '/manual',
+  path: '/manual',
+  getParentRoute: () => EscalaRoute,
+} as any)
+const EscalaImportarRoute = EscalaImportarRouteImport.update({
+  id: '/importar',
+  path: '/importar',
+  getParentRoute: () => EscalaRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auditoria': typeof AuditoriaRoute
-  '/escala': typeof EscalaRoute
+  '/escala': typeof EscalaRouteWithChildren
   '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
+  '/escala/importar': typeof EscalaImportarRoute
+  '/escala/manual': typeof EscalaManualRoute
+  '/escala/': typeof EscalaIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auditoria': typeof AuditoriaRoute
-  '/escala': typeof EscalaRoute
   '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
+  '/escala/importar': typeof EscalaImportarRoute
+  '/escala/manual': typeof EscalaManualRoute
+  '/escala': typeof EscalaIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auditoria': typeof AuditoriaRoute
-  '/escala': typeof EscalaRoute
+  '/escala': typeof EscalaRouteWithChildren
   '/login': typeof LoginRoute
   '/profissionais': typeof ProfissionaisRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
+  '/escala/importar': typeof EscalaImportarRoute
+  '/escala/manual': typeof EscalaManualRoute
+  '/escala/': typeof EscalaIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,18 +147,23 @@ export interface FileRouteTypes {
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
+    | '/escala/importar'
+    | '/escala/manual'
+    | '/escala/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
     | '/auditoria'
-    | '/escala'
     | '/login'
     | '/profissionais'
     | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
+    | '/escala/importar'
+    | '/escala/manual'
+    | '/escala'
   id:
     | '__root__'
     | '/'
@@ -145,13 +176,16 @@ export interface FileRouteTypes {
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
+    | '/escala/importar'
+    | '/escala/manual'
+    | '/escala/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   AuditoriaRoute: typeof AuditoriaRoute
-  EscalaRoute: typeof EscalaRoute
+  EscalaRoute: typeof EscalaRouteWithChildren
   LoginRoute: typeof LoginRoute
   ProfissionaisRoute: typeof ProfissionaisRoute
   SolicitacoesRoute: typeof SolicitacoesRoute
@@ -232,14 +266,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/escala/': {
+      id: '/escala/'
+      path: '/'
+      fullPath: '/escala/'
+      preLoaderRoute: typeof EscalaIndexRouteImport
+      parentRoute: typeof EscalaRoute
+    }
+    '/escala/manual': {
+      id: '/escala/manual'
+      path: '/manual'
+      fullPath: '/escala/manual'
+      preLoaderRoute: typeof EscalaManualRouteImport
+      parentRoute: typeof EscalaRoute
+    }
+    '/escala/importar': {
+      id: '/escala/importar'
+      path: '/importar'
+      fullPath: '/escala/importar'
+      preLoaderRoute: typeof EscalaImportarRouteImport
+      parentRoute: typeof EscalaRoute
+    }
   }
 }
+
+interface EscalaRouteChildren {
+  EscalaImportarRoute: typeof EscalaImportarRoute
+  EscalaManualRoute: typeof EscalaManualRoute
+  EscalaIndexRoute: typeof EscalaIndexRoute
+}
+
+const EscalaRouteChildren: EscalaRouteChildren = {
+  EscalaImportarRoute: EscalaImportarRoute,
+  EscalaManualRoute: EscalaManualRoute,
+  EscalaIndexRoute: EscalaIndexRoute,
+}
+
+const EscalaRouteWithChildren =
+  EscalaRoute._addFileChildren(EscalaRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AuditoriaRoute: AuditoriaRoute,
-  EscalaRoute: EscalaRoute,
+  EscalaRoute: EscalaRouteWithChildren,
   LoginRoute: LoginRoute,
   ProfissionaisRoute: ProfissionaisRoute,
   SolicitacoesRoute: SolicitacoesRoute,
