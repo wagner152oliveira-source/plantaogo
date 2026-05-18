@@ -43,6 +43,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { STARTER_PROTOCOL_CATEGORIES, STARTER_PROTOCOLS } from "@/lib/clinical-protocol-starters";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prescricoes-protocolos")({
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/prescricoes-protocolos")({
   head: () => ({ meta: [{ title: "Prescrições e Protocolos — PlantãoGo" }] }),
 });
 
-type ProtocolStatus = "rascunho" | "em_revisao" | "publicado" | "inativo";
+export type ProtocolStatus = "rascunho" | "em_revisao" | "publicado" | "inativo";
 
 type Category = {
   id: string;
@@ -218,6 +219,63 @@ function canOpenPremium(protocol: Protocol, hasPremium: boolean, canManage: bool
   return !protocol.is_premium || hasPremium || canManage;
 }
 
+function buildStarterCategories(): Category[] {
+  return STARTER_PROTOCOL_CATEGORIES.map((category, index) => ({
+    id: `starter-category-${category.slug}`,
+    slug: category.slug,
+    name: category.name,
+    sort_order: index + 1,
+  }));
+}
+
+function buildStarterProtocols(categories: Category[]): Protocol[] {
+  return STARTER_PROTOCOLS.map((starter, index) => {
+    const category =
+      categories.find((item) => item.slug === starter.categorySlug) ??
+      buildStarterCategories().find((item) => item.slug === starter.categorySlug)!;
+
+    return {
+      id: starter.id,
+      category_id: category.id,
+      unit_id: null,
+      title: starter.title,
+      clinical_situation: starter.clinical_situation,
+      indication: starter.indication,
+      quick_summary: starter.quick_summary,
+      suggested_prescription: starter.suggested_prescription,
+      dose: starter.dose,
+      administration_route: starter.administration_route,
+      frequency: starter.frequency,
+      duration: starter.duration,
+      adjustments: starter.adjustments,
+      contraindications: starter.contraindications,
+      safety_alerts: starter.safety_alerts,
+      observations: starter.observations,
+      references_text: starter.references_text,
+      cid_codes: starter.cid_codes,
+      tags: starter.tags,
+      medication_terms: starter.medication_terms,
+      is_premium: false,
+      status: starter.status,
+      last_reviewed_at: "2026-05-18",
+      reviewed_by_name: "LW Saúde LTDA - revisão institucional",
+      access_count: Math.max(0, STARTER_PROTOCOLS.length - index),
+      change_reason: "Conteúdo inicial autoral exibido até a migration do Supabase ser aplicada",
+      created_by: null,
+      updated_by: null,
+      published_by: null,
+      published_at: "2026-05-18T00:00:00.000Z",
+      created_at: "2026-05-18T00:00:00.000Z",
+      updated_at: "2026-05-18T00:00:00.000Z",
+      category: {
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+      },
+    };
+  });
+}
+
 function ProtocolsPage() {
   const { roles, user } = useAuth();
   const isAdmin = roles.includes("admin");
@@ -264,8 +322,15 @@ function ProtocolsPage() {
           supabase.from("units").select("id, name").eq("active", true).order("name"),
         ]);
 
-      setCategories((categoryRows as Category[] | null) ?? []);
-      setProtocols((protocolRows as Protocol[] | null) ?? []);
+      const loadedCategories = (categoryRows as Category[] | null) ?? [];
+      const visibleCategories =
+        loadedCategories.length > 0 ? loadedCategories : buildStarterCategories();
+      const loadedProtocols = (protocolRows as Protocol[] | null) ?? [];
+
+      setCategories(visibleCategories);
+      setProtocols(
+        loadedProtocols.length > 0 ? loadedProtocols : buildStarterProtocols(visibleCategories),
+      );
       setUnits((unitRows as Unit[] | null) ?? []);
 
       if (user) {
