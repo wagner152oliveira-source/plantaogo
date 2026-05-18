@@ -100,7 +100,7 @@ function SchedulePage() {
     const nextMonth = month === 11 ? `${year + 1}-01-01` : `${year}-${String(month + 2).padStart(2, "0")}-01`;
     const { data } = await supabase
       .from("shifts" as any)
-      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator:collaborators(full_name, cpf, category, avatar_url), unit:units(name)")
+      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url), unit:units(name)")
       .gte("shift_date", monthStart)
       .lt("shift_date", nextMonth)
       .order("shift_date", { ascending: true })
