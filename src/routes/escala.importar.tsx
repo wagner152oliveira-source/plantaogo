@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { validateShifts, commitShifts } from "@/lib/shifts.functions";
+import { listSectors } from "@/lib/sectors.functions";
 import {
   parseSpreadsheet, downloadTemplate,
   parseMatrixSpreadsheet, downloadMatrixTemplate, SHIFT_CODE_LABELS,
@@ -52,9 +53,11 @@ function ImportPage() {
   const [defaultCategory, setDefaultCategory] = useState<string>("enfermeiro");
   const [defaultSector, setDefaultSector] = useState<string>("");
   const [matrixInfo, setMatrixInfo] = useState<{ blocks: number; collaborators: number; unknown: string[] } | null>(null);
+  const [sectors, setSectors] = useState<{ id: string; name: string }[]>([]);
 
   const validateFn = useServerFn(validateShifts);
   const commitFn = useServerFn(commitShifts);
+  const listSectorsFn = useServerFn(listSectors);
 
   useEffect(() => {
     (async () => {
@@ -72,6 +75,14 @@ function ImportPage() {
       if (list.length === 1) setUnitId(list[0].id);
     })();
   }, [user, roles]);
+
+  useEffect(() => {
+    if (!unitId) { setSectors([]); setDefaultSector(""); return; }
+    setDefaultSector("");
+    listSectorsFn({ data: { unitId, onlyActive: true } })
+      .then((rows: any) => setSectors(rows.map((r: any) => ({ id: r.id, name: r.name }))))
+      .catch((e: any) => toast.error(e.message));
+  }, [unitId, listSectorsFn]);
 
   const onFile = async (f: File | null) => {
     if (!f) return;
@@ -170,6 +181,16 @@ function ImportPage() {
                     <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
                   </Select>
+                </div>
+                <div>
+                  <Label>Setor padrão</Label>
+                  <Select value={defaultSector} onValueChange={setDefaultSector} disabled={!unitId || sectors.length === 0}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder={!unitId ? "Escolha a unidade" : sectors.length ? "Selecione o setor" : "Sem setores ativos"} />
+                    </SelectTrigger>
+                    <SelectContent>{sectors.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">Usado quando a planilha não traz a coluna SETOR.</p>
                 </div>
               </div>
 

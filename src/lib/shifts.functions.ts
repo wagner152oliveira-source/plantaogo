@@ -89,6 +89,11 @@ export const validateShifts = createServerFn({ method: "POST" })
     const { data: unit } = await supabaseAdmin.from("units").select("id, name, active").eq("id", data.unitId).maybeSingle();
     if (!unit || !unit.active) throw new Error("Unidade inválida ou inativa");
 
+    const { data: sectorRows } = await supabaseAdmin.from("unit_sectors")
+      .select("name, active").eq("unit_id", data.unitId);
+    const activeSectorSet = new Set((sectorRows ?? []).filter((s: any) => s.active).map((s: any) => s.name.toLowerCase()));
+    const knownSectorSet = new Set((sectorRows ?? []).map((s: any) => s.name.toLowerCase()));
+
     const results: ValidationRow[] = [];
     const seen = new Map<string, number>();
 
@@ -119,6 +124,8 @@ export const validateShifts = createServerFn({ method: "POST" })
 
       const sector = String(raw.sector || "").trim();
       if (!sector) errors.push("Setor obrigatório");
+      else if (!knownSectorSet.has(sector.toLowerCase())) errors.push(`Setor "${sector}" não existe na unidade`);
+      else if (!activeSectorSet.has(sector.toLowerCase())) errors.push(`Setor "${sector}" está inativo`);
       const shiftType = String(raw.shift_type || "").trim();
       if (!shiftType) errors.push("Tipo de plantão obrigatório");
       const fullName = String(raw.full_name || "").trim();
@@ -199,6 +206,17 @@ export const commitShifts = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const perm = await canWriteUnit(supabase, userId, data.unitId);
     if (!perm.ok) throw new Error("Sem permissão para esta unidade");
+
+    // Validate sectors against unit's active sectors
+    const { data: sectorRows } = await supabaseAdmin.from("unit_sectors")
+      .select("name, active").eq("unit_id", data.unitId);
+    const activeSectors = new Set((sectorRows ?? []).filter((s: any) => s.active).map((s: any) => s.name.toLowerCase()));
+    const invalidSectors = Array.from(new Set(
+      data.rows.map((r) => r.sector.trim()).filter((s) => !activeSectors.has(s.toLowerCase())),
+    ));
+    if (invalidSectors.length) {
+      throw new Error(`Setor(es) inexistente(s) ou inativo(s) na unidade: ${invalidSectors.join(", ")}`);
+    }
 
     let importId: string | null = null;
     if (data.source === "planilha") {

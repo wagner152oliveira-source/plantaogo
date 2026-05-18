@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { findCollaboratorByCpf, commitShifts } from "@/lib/shifts.functions";
+import { listSectors } from "@/lib/sectors.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/escala/manual")({
@@ -144,12 +145,15 @@ function ManualPage() {
   const canWrite = roles.includes("admin") || roles.includes("gestor");
   const [units, setUnits] = useState<{ id: string; name: string }[]>([]);
   const [unitId, setUnitId] = useState<string>("");
+  const [sectors, setSectors] = useState<{ id: string; name: string }[]>([]);
+  const [sectorsLoading, setSectorsLoading] = useState(false);
   const [form, setForm] = useState<Form>(EMPTY);
   const [preview, setPreview] = useState<Segment[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const findFn = useServerFn(findCollaboratorByCpf);
   const commitFn = useServerFn(commitShifts);
+  const listSectorsFn = useServerFn(listSectors);
 
   useEffect(() => {
     (async () => {
@@ -166,6 +170,17 @@ function ManualPage() {
       if (list.length === 1) setUnitId(list[0].id);
     })();
   }, [user, roles]);
+
+  // Carrega setores ativos quando a unidade muda
+  useEffect(() => {
+    if (!unitId) { setSectors([]); return; }
+    setSectorsLoading(true);
+    setForm((f) => ({ ...f, sector: "" }));
+    listSectorsFn({ data: { unitId, onlyActive: true } })
+      .then((rows: any) => setSectors(rows.map((r: any) => ({ id: r.id, name: r.name }))))
+      .catch((e: any) => toast.error(e.message))
+      .finally(() => setSectorsLoading(false));
+  }, [unitId, listSectorsFn]);
 
   const onLookup = async () => {
     const cpf = form.cpf.replace(/\D/g, "");
@@ -288,7 +303,17 @@ function ManualPage() {
             </div>
             <div>
               <Label>Setor *</Label>
-              <Input className="mt-1" value={form.sector} onChange={(e) => setForm((f) => ({ ...f, sector: e.target.value }))} maxLength={100} />
+              <Select value={form.sector} onValueChange={(v) => setForm((f) => ({ ...f, sector: v }))} disabled={!unitId || sectorsLoading}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder={!unitId ? "Escolha a unidade primeiro" : sectorsLoading ? "Carregando..." : sectors.length ? "Selecione o setor" : "Nenhum setor ativo nesta unidade"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sectors.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {unitId && !sectorsLoading && sectors.length === 0 && (
+                <p className="text-xs text-warning mt-1">Cadastre setores ativos em Unidades para esta unidade.</p>
+              )}
             </div>
             <div>
               <Label>Tipo de plantão *</Label>
