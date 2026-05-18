@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const PUBLIC_PATHS = new Set<string>(["/login", "/solicitar-acesso"]);
@@ -146,9 +145,7 @@ function AppShell() {
                 </button>
               </SheetTrigger>
               <SheetContent side="left" className="p-0 w-72 max-w-[85vw] border-r-0">
-                <VisuallyHidden>
-                  <SheetTitle>Menu de navegação</SheetTitle>
-                </VisuallyHidden>
+                <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
                 <AppSidebar roles={roles} mode="drawer" onNavigate={() => setMobileNavOpen(false)} />
               </SheetContent>
             </Sheet>
