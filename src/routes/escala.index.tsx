@@ -4,15 +4,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { CalendarDays, Upload, Plus, X, ChevronLeft, ChevronRight, List, LayoutGrid } from "lucide-react";
+import { CalendarDays, Upload, Plus, X, ChevronLeft, ChevronRight, List, LayoutGrid, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
-import { cancelShift } from "@/lib/shifts.functions";
+import { cancelShift, bulkDeleteShifts } from "@/lib/shifts.functions";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +34,7 @@ type Shift = {
   cancel_reason: string | null;
   notes: string | null;
   unit_id: string;
+  collaborator_id: string;
   collaborator: { full_name: string; cpf: string; category: string | null; avatar_url: string | null } | null;
   unit: { name: string } | null;
 };
@@ -91,13 +94,27 @@ function SchedulePage() {
   const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
 
+  // Cancel dialog
+  const [cancelTarget, setCancelTarget] = useState<Shift | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+
+  // Bulk delete dialog
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkCollabs, setBulkCollabs] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState<"delete" | "cancel">("delete");
+  const [bulkReason, setBulkReason] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const cancelFnRpc = useServerFn(cancelShift);
+  const bulkFn = useServerFn(bulkDeleteShifts);
+
   const load = async () => {
     setLoading(true);
     const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
     const nextMonth = month === 11 ? `${year + 1}-01-01` : `${year}-${String(month + 2).padStart(2, "0")}-01`;
     const { data } = await supabase
       .from("shifts" as any)
-      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator:collaborators(full_name, cpf, category, avatar_url), unit:units(name)")
+      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url), unit:units(name)")
       .gte("shift_date", monthStart)
       .lt("shift_date", nextMonth)
       .order("shift_date", { ascending: true })
@@ -108,15 +125,43 @@ function SchedulePage() {
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [year, month]);
 
-  const onCancel = async (id: string) => {
-    const reason = window.prompt("Justificativa do cancelamento:");
-    if (!reason || reason.trim().length < 3) return;
+  const confirmCancel = async () => {
+    if (!cancelTarget || cancelReason.trim().length < 3) {
+      toast.error("Informe uma justificativa (mín. 3 caracteres)");
+      return;
+    }
+    setCancelling(true);
     try {
-      await cancelFn({ data: { shiftId: id, reason: reason.trim() } });
+      await cancelFnRpc({ data: { shiftId: cancelTarget.id, reason: cancelReason.trim() } });
       toast.success("Plantão cancelado");
+      setCancelTarget(null);
+      setCancelReason("");
       setSelectedShift(null);
       load();
     } catch (e: any) { toast.error(e.message); }
+    finally { setCancelling(false); }
+  };
+
+  const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const monthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, "0")}`;
+
+  const runBulk = async () => {
+    if (bulkCollabs.length === 0) { toast.error("Selecione ao menos um colaborador"); return; }
+    if (bulkMode === "cancel" && bulkReason.trim().length < 3) { toast.error("Justificativa obrigatória"); return; }
+    setBulkBusy(true);
+    try {
+      const res = await bulkFn({ data: {
+        collaboratorIds: bulkCollabs,
+        unitId: fUnit !== "all" ? fUnit : undefined,
+        dateFrom: monthStart, dateTo: monthEnd,
+        mode: bulkMode,
+        reason: bulkMode === "cancel" ? bulkReason.trim() : undefined,
+      }});
+      toast.success(`${res.affected} plantão(ões) ${bulkMode === "delete" ? "excluído(s)" : "cancelado(s)"}`);
+      setBulkOpen(false); setBulkCollabs([]); setBulkReason("");
+      load();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBulkBusy(false); }
   };
 
   // Filter options derived from current shifts
@@ -189,6 +234,9 @@ function SchedulePage() {
             </div>
             {canWrite && (
               <>
+                <Button variant="outline" onClick={() => { setBulkOpen(true); setBulkCollabs([]); setBulkReason(""); setBulkMode("delete"); }}>
+                  <Trash2 className="h-4 w-4 mr-2" />Excluir em massa
+                </Button>
                 <Button asChild variant="outline"><Link to="/escala/importar"><Upload className="h-4 w-4 mr-2" />Importar</Link></Button>
                 <Button asChild><Link to="/escala/manual"><Plus className="h-4 w-4 mr-2" />Cadastrar</Link></Button>
               </>
@@ -341,7 +389,7 @@ function SchedulePage() {
                           <td className="py-2 pr-4"><Badge variant={s.status === "ativo" ? "default" : "secondary"}>{s.status}</Badge></td>
                           <td className="py-2 pr-4 text-right" onClick={e => e.stopPropagation()}>
                             {canWrite && s.status === "ativo" && (
-                              <Button size="sm" variant="ghost" onClick={() => onCancel(s.id)}><X className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" onClick={() => { setCancelTarget(s); setCancelReason(""); }}><X className="h-4 w-4" /></Button>
                             )}
                           </td>
                         </tr>
@@ -396,12 +444,84 @@ function SchedulePage() {
                 {selectedShift.notes && <Field label="Observações" value={selectedShift.notes} />}
                 {selectedShift.cancel_reason && <Field label="Cancelamento" value={selectedShift.cancel_reason} />}
                 {canWrite && selectedShift.status === "ativo" && (
-                  <Button variant="destructive" className="w-full" onClick={() => onCancel(selectedShift.id)}>
+                  <Button variant="destructive" className="w-full" onClick={() => { setCancelTarget(selectedShift); setCancelReason(""); }}>
                     <X className="h-4 w-4 mr-2" />Cancelar plantão
                   </Button>
                 )}
               </div>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Cancelar plantão (motivo) */}
+        <Dialog open={!!cancelTarget} onOpenChange={o => !o && setCancelTarget(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>Cancelar plantão</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {cancelTarget?.collaborator?.full_name} · {cancelTarget?.shift_date} · {cancelTarget?.start_time.slice(0,5)}–{cancelTarget?.end_time.slice(0,5)}
+              </p>
+              <div>
+                <Label>Justificativa</Label>
+                <Textarea value={cancelReason} onChange={e => setCancelReason(e.target.value)} rows={3} placeholder="Motivo do cancelamento" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCancelTarget(null)}>Voltar</Button>
+              <Button variant="destructive" onClick={confirmCancel} disabled={cancelling}>
+                {cancelling ? "Cancelando…" : "Confirmar cancelamento"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Exclusão em massa por colaborador */}
+        <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>Excluir plantões em massa</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Atua sobre os plantões do mês atual ({MONTHS[month]} {year}){fUnit !== "all" ? " na unidade filtrada" : ""}. Selecione um ou mais colaboradores.
+              </p>
+              <div>
+                <Label>Modo</Label>
+                <Select value={bulkMode} onValueChange={v => setBulkMode(v as any)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="delete">Excluir permanentemente</SelectItem>
+                    <SelectItem value="cancel">Cancelar (manter histórico)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Colaboradores ({bulkCollabs.length} selecionados)</Label>
+                <div className="border rounded-md max-h-56 overflow-y-auto p-2 space-y-1">
+                  {Array.from(new Map(shifts.filter(s => s.collaborator).map(s => [s.collaborator_id, s.collaborator!.full_name])).entries())
+                    .sort((a,b) => a[1].localeCompare(b[1]))
+                    .map(([id, name]) => (
+                      <label key={id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/40 rounded px-1 py-0.5">
+                        <input type="checkbox" checked={bulkCollabs.includes(id)}
+                          onChange={e => setBulkCollabs(prev => e.target.checked ? [...prev, id] : prev.filter(x => x !== id))} />
+                        <Avatar className="h-6 w-6"><AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback></Avatar>
+                        {name}
+                      </label>
+                    ))}
+                  {shifts.length === 0 && <p className="text-xs text-muted-foreground p-2">Nenhum plantão no mês.</p>}
+                </div>
+              </div>
+              {bulkMode === "cancel" && (
+                <div>
+                  <Label>Justificativa</Label>
+                  <Textarea value={bulkReason} onChange={e => setBulkReason(e.target.value)} rows={2} />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setBulkOpen(false)}>Voltar</Button>
+              <Button variant="destructive" onClick={runBulk} disabled={bulkBusy}>
+                {bulkBusy ? "Processando…" : (bulkMode === "delete" ? "Excluir" : "Cancelar plantões")}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
