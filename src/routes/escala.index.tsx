@@ -63,6 +63,11 @@ function durationBadgeClass(h: number) {
   return "bg-primary/15 text-primary border-primary/30";
 }
 
+function isDaytime(start: string) {
+  const h = parseInt(start.slice(0, 2), 10);
+  return h >= 6 && h < 18;
+}
+
 function SchedulePage() {
   const { roles } = useAuth();
   const canWrite = roles.includes("admin") || roles.includes("gestor");
@@ -249,21 +254,17 @@ function SchedulePage() {
                       const iso = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
                       const dayShifts = byDate.get(iso) ?? [];
                       const isToday = c.date.toDateString() === today.toDateString();
-                      const max = 3;
+                      const max = 2;
+                      const diurnos = dayShifts.filter(s => isDaytime(s.start_time));
+                      const noturnos = dayShifts.filter(s => !isDaytime(s.start_time));
                       return (
-                        <div key={c.key} className={cn("bg-background min-h-[120px] p-1.5 flex flex-col gap-1", isToday && "ring-2 ring-primary ring-inset")}>
+                        <div key={c.key} className={cn("bg-background min-h-[140px] p-1.5 flex flex-col gap-1", isToday && "ring-2 ring-primary ring-inset")}>
                           <div className="flex items-center justify-between">
                             <span className={cn("text-xs font-medium", isToday && "text-primary")}>{c.date.getDate()}</span>
                             {dayShifts.length > 0 && <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{dayShifts.length}</Badge>}
                           </div>
-                          <div className="flex flex-col gap-0.5">
-                            {dayShifts.slice(0, max).map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} />)}
-                            {dayShifts.length > max && (
-                              <button onClick={() => setExpandedDay(iso)} className="text-[10px] text-primary hover:underline text-left mt-0.5">
-                                +{dayShifts.length - max} ver mais
-                              </button>
-                            )}
-                          </div>
+                          <ShiftGroup label="Diurno" icon="☀" tone="warning" shifts={diurnos} max={max} onPick={s => setSelectedShift(s)} onMore={() => setExpandedDay(iso)} />
+                          <ShiftGroup label="Noturno" icon="☾" tone="info" shifts={noturnos} max={max} onPick={s => setSelectedShift(s)} onMore={() => setExpandedDay(iso)} />
                         </div>
                       );
                     })}
@@ -274,13 +275,26 @@ function SchedulePage() {
                   {cells.filter(c => c.date && (byDate.get(c.key)?.length ?? 0) > 0).map(c => {
                     const dayShifts = byDate.get(c.key) ?? [];
                     const isToday = c.date!.toDateString() === today.toDateString();
+                    const diurnos = dayShifts.filter(s => isDaytime(s.start_time));
+                    const noturnos = dayShifts.filter(s => !isDaytime(s.start_time));
                     return (
                       <div key={c.key} className={cn("border rounded-md p-3", isToday && "border-primary")}>
                         <div className="flex items-center justify-between mb-2">
                           <div className="font-medium text-sm">{c.date!.getDate()} {MONTHS[month].slice(0, 3)} · {WEEKDAYS[c.date!.getDay()]}</div>
                           <Badge variant="secondary">{dayShifts.length}</Badge>
                         </div>
-                        <div className="space-y-1.5">{dayShifts.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                        {diurnos.length > 0 && (
+                          <div className="mb-2">
+                            <div className="text-[10px] uppercase font-semibold text-warning mb-1">☀ Diurno ({diurnos.length})</div>
+                            <div className="space-y-1">{diurnos.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                          </div>
+                        )}
+                        {noturnos.length > 0 && (
+                          <div>
+                            <div className="text-[10px] uppercase font-semibold text-info mb-1">☾ Noturno ({noturnos.length})</div>
+                            <div className="space-y-1">{noturnos.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -419,5 +433,29 @@ function ShiftChip({ shift, onClick, expanded }: { shift: Shift; onClick: () => 
         <div className="text-muted-foreground">{shift.sector} · {shift.unit?.name}</div>
       </TooltipContent>
     </Tooltip>
+  );
+}
+
+function ShiftGroup({ label, icon, tone, shifts, max, onPick, onMore }: {
+  label: string; icon: string; tone: "warning" | "info";
+  shifts: Shift[]; max: number; onPick: (s: Shift) => void; onMore: () => void;
+}) {
+  if (shifts.length === 0) return null;
+  const toneClass = tone === "warning" ? "text-warning border-warning/30 bg-warning/5" : "text-info border-info/30 bg-info/5";
+  return (
+    <div className={cn("rounded border px-1 py-0.5", toneClass)}>
+      <div className="flex items-center justify-between">
+        <span className="text-[9px] font-semibold uppercase">{icon} {label}</span>
+        <span className="text-[9px] opacity-70">{shifts.length}</span>
+      </div>
+      <div className="flex flex-col gap-0.5 mt-0.5">
+        {shifts.slice(0, max).map(s => <ShiftChip key={s.id} shift={s} onClick={() => onPick(s)} />)}
+        {shifts.length > max && (
+          <button onClick={onMore} className="text-[9px] text-primary hover:underline text-left">
+            +{shifts.length - max} ver mais
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
