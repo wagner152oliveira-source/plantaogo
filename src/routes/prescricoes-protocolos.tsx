@@ -598,7 +598,7 @@ function ProtocolsPage() {
           .single();
         if (error) throw error;
         toast.success("Protocolo cadastrado");
-        setSelected(data as Protocol);
+        setSelected(data as unknown as Protocol);
       }
 
       setFormOpen(false);
