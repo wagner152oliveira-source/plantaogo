@@ -94,6 +94,20 @@ function SchedulePage() {
   const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
 
+  // Cancel dialog
+  const [cancelTarget, setCancelTarget] = useState<Shift | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+
+  // Bulk delete dialog
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkCollabs, setBulkCollabs] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState<"delete" | "cancel">("delete");
+  const [bulkReason, setBulkReason] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const cancelFnRpc = useServerFn(cancelShift);
+  const bulkFn = useServerFn(bulkDeleteShifts);
+
   const load = async () => {
     setLoading(true);
     const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
@@ -111,15 +125,43 @@ function SchedulePage() {
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [year, month]);
 
-  const onCancel = async (id: string) => {
-    const reason = window.prompt("Justificativa do cancelamento:");
-    if (!reason || reason.trim().length < 3) return;
+  const confirmCancel = async () => {
+    if (!cancelTarget || cancelReason.trim().length < 3) {
+      toast.error("Informe uma justificativa (mín. 3 caracteres)");
+      return;
+    }
+    setCancelling(true);
     try {
-      await cancelFn({ data: { shiftId: id, reason: reason.trim() } });
+      await cancelFnRpc({ data: { shiftId: cancelTarget.id, reason: cancelReason.trim() } });
       toast.success("Plantão cancelado");
+      setCancelTarget(null);
+      setCancelReason("");
       setSelectedShift(null);
       load();
     } catch (e: any) { toast.error(e.message); }
+    finally { setCancelling(false); }
+  };
+
+  const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const monthEnd = `${year}-${String(month + 1).padStart(2, "0")}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, "0")}`;
+
+  const runBulk = async () => {
+    if (bulkCollabs.length === 0) { toast.error("Selecione ao menos um colaborador"); return; }
+    if (bulkMode === "cancel" && bulkReason.trim().length < 3) { toast.error("Justificativa obrigatória"); return; }
+    setBulkBusy(true);
+    try {
+      const res = await bulkFn({ data: {
+        collaboratorIds: bulkCollabs,
+        unitId: fUnit !== "all" ? fUnit : undefined,
+        dateFrom: monthStart, dateTo: monthEnd,
+        mode: bulkMode,
+        reason: bulkMode === "cancel" ? bulkReason.trim() : undefined,
+      }});
+      toast.success(`${res.affected} plantão(ões) ${bulkMode === "delete" ? "excluído(s)" : "cancelado(s)"}`);
+      setBulkOpen(false); setBulkCollabs([]); setBulkReason("");
+      load();
+    } catch (e: any) { toast.error(e.message); }
+    finally { setBulkBusy(false); }
   };
 
   // Filter options derived from current shifts
