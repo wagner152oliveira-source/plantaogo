@@ -1038,6 +1038,7 @@ function SchedulePage() {
                           <div className="text-sm font-medium truncate">{c.full_name}</div>
                           <div className="text-xs text-muted-foreground truncate">
                             {c.category ?? "—"}
+                            {c.unit_name ? ` · ${c.unit_name}` : ""}
                             {c.conflict
                               ? ` · ocupado ${c.conflict.start_time.slice(0, 5)}–${c.conflict.end_time.slice(0, 5)}`
                               : ""}
