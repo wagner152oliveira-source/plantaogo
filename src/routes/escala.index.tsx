@@ -249,21 +249,17 @@ function SchedulePage() {
                       const iso = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
                       const dayShifts = byDate.get(iso) ?? [];
                       const isToday = c.date.toDateString() === today.toDateString();
-                      const max = 3;
+                      const max = 2;
+                      const diurnos = dayShifts.filter(s => isDaytime(s.start_time));
+                      const noturnos = dayShifts.filter(s => !isDaytime(s.start_time));
                       return (
-                        <div key={c.key} className={cn("bg-background min-h-[120px] p-1.5 flex flex-col gap-1", isToday && "ring-2 ring-primary ring-inset")}>
+                        <div key={c.key} className={cn("bg-background min-h-[140px] p-1.5 flex flex-col gap-1", isToday && "ring-2 ring-primary ring-inset")}>
                           <div className="flex items-center justify-between">
                             <span className={cn("text-xs font-medium", isToday && "text-primary")}>{c.date.getDate()}</span>
                             {dayShifts.length > 0 && <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{dayShifts.length}</Badge>}
                           </div>
-                          <div className="flex flex-col gap-0.5">
-                            {dayShifts.slice(0, max).map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} />)}
-                            {dayShifts.length > max && (
-                              <button onClick={() => setExpandedDay(iso)} className="text-[10px] text-primary hover:underline text-left mt-0.5">
-                                +{dayShifts.length - max} ver mais
-                              </button>
-                            )}
-                          </div>
+                          <ShiftGroup label="Diurno" icon="☀" tone="warning" shifts={diurnos} max={max} onPick={s => setSelectedShift(s)} onMore={() => setExpandedDay(iso)} />
+                          <ShiftGroup label="Noturno" icon="☾" tone="info" shifts={noturnos} max={max} onPick={s => setSelectedShift(s)} onMore={() => setExpandedDay(iso)} />
                         </div>
                       );
                     })}
