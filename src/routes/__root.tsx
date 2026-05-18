@@ -1,12 +1,16 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts, useNavigate, useLocation } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
 import { AppSidebar } from "@/components/AppSidebar";
-import { Bell, LogOut, User as UserIcon } from "lucide-react";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { Bell, LogOut, User as UserIcon, Menu, Stethoscope } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+
 
 const PUBLIC_PATHS = new Set<string>(["/login", "/solicitar-acesso"]);
 
