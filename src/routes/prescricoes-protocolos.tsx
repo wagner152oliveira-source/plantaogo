@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
+  Calculator,
   CalendarClock,
   ClipboardList,
   Eye,
@@ -16,6 +17,7 @@ import {
   ShieldAlert,
   Sparkles,
   Star,
+  Syringe,
   Tags,
   X,
 } from "lucide-react";
@@ -43,6 +45,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { MEDICATION_GUIDES } from "@/lib/clinical-medication-tools";
 import { STARTER_PROTOCOL_CATEGORIES, STARTER_PROTOCOLS } from "@/lib/clinical-protocol-starters";
 import { cn } from "@/lib/utils";
 
@@ -276,6 +279,16 @@ function buildStarterProtocols(categories: Category[]): Protocol[] {
   });
 }
 
+function numericValue(value: string) {
+  const parsed = Number(value.replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatCalc(value: number, suffix = "") {
+  if (!Number.isFinite(value) || value <= 0) return "Preencha os campos";
+  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}${suffix}`;
+}
+
 function ProtocolsPage() {
   const { roles, user } = useAuth();
   const isAdmin = roles.includes("admin");
@@ -298,6 +311,24 @@ function ProtocolsPage() {
   const [accessFilter, setAccessFilter] = useState<"all" | "free" | "premium">("all");
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [quickMode, setQuickMode] = useState(false);
+  const [medicationFilter, setMedicationFilter] = useState("all");
+  const [calc, setCalc] = useState({
+    weight: "",
+    doseMgKg: "",
+    maxDose: "",
+    infusionDose: "",
+    concentration: "",
+    volume: "",
+    minutes: "",
+    dropFactor: "20",
+    age: "",
+    creatinine: "",
+    sex: "female",
+    sodium: "",
+    chloride: "",
+    bicarbonate: "",
+    glucose: "",
+  });
 
   const [selected, setSelected] = useState<Protocol | null>(null);
   const [editing, setEditing] = useState<Protocol | null>(null);
@@ -400,6 +431,47 @@ function ProtocolsPage() {
         .slice(0, 5),
     [protocols],
   );
+  const medicationCategories = useMemo(
+    () => Array.from(new Set(MEDICATION_GUIDES.map((medication) => medication.category))),
+    [],
+  );
+  const visibleMedications = useMemo(
+    () =>
+      MEDICATION_GUIDES.filter(
+        (medication) => medicationFilter === "all" || medication.category === medicationFilter,
+      ),
+    [medicationFilter],
+  );
+  const weight = numericValue(calc.weight);
+  const doseMgKg = numericValue(calc.doseMgKg);
+  const maxDose = numericValue(calc.maxDose);
+  const totalDose = doseMgKg * weight;
+  const cappedDose = maxDose > 0 ? Math.min(totalDose, maxDose) : totalDose;
+  const infusionRate =
+    numericValue(calc.concentration) > 0
+      ? (numericValue(calc.infusionDose) * weight * 60) / numericValue(calc.concentration)
+      : 0;
+  const dropsPerMinute =
+    numericValue(calc.minutes) > 0
+      ? (numericValue(calc.volume) * numericValue(calc.dropFactor)) / numericValue(calc.minutes)
+      : 0;
+  const maintenanceFluid =
+    weight <= 0
+      ? 0
+      : weight <= 10
+        ? weight * 100
+        : weight <= 20
+          ? 1000 + (weight - 10) * 50
+          : 1500 + (weight - 20) * 20;
+  const creatinineClearance =
+    numericValue(calc.creatinine) > 0
+      ? (((140 - numericValue(calc.age)) * weight) / (72 * numericValue(calc.creatinine))) *
+        (calc.sex === "female" ? 0.85 : 1)
+      : 0;
+  const anionGap =
+    numericValue(calc.sodium) - (numericValue(calc.chloride) + numericValue(calc.bicarbonate));
+  const correctedSodium =
+    numericValue(calc.sodium) + 1.6 * ((numericValue(calc.glucose) - 100) / 100);
 
   function openCreate() {
     setEditing(null);
@@ -580,6 +652,186 @@ function ProtocolsPage() {
           </p>
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Syringe className="h-4 w-4" />
+                Medicações rápidas
+              </CardTitle>
+              <Select value={medicationFilter} onValueChange={setMedicationFilter}>
+                <SelectTrigger className="w-[190px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas</SelectItem>
+                  {medicationCategories.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent className="grid max-h-[620px] gap-3 overflow-y-auto md:grid-cols-2 xl:grid-cols-1">
+            {visibleMedications.map((medication) => (
+              <div key={medication.name} className="rounded-md border p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-semibold">{medication.name}</div>
+                    <div className="text-xs text-muted-foreground">{medication.category}</div>
+                  </div>
+                  <Badge variant="outline">{medication.route}</Badge>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{medication.indication}</p>
+                <div className="mt-3 grid gap-2 text-xs">
+                  <MiniField label="Adulto" value={medication.adultDose} />
+                  <MiniField label="Pediatria" value={medication.pediatricDose} />
+                  <MiniField label="Segurança" value={medication.safety} />
+                  <MiniField label="Referência" value={medication.reference} />
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Calculator className="h-4 w-4" />
+              Cálculos clínicos
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 md:grid-cols-3">
+              <CalcInput
+                label="Peso (kg)"
+                value={calc.weight}
+                onChange={(value) => setCalc((current) => ({ ...current, weight: value }))}
+              />
+              <CalcInput
+                label="Dose (mg/kg)"
+                value={calc.doseMgKg}
+                onChange={(value) => setCalc((current) => ({ ...current, doseMgKg: value }))}
+              />
+              <CalcInput
+                label="Dose máxima (mg)"
+                value={calc.maxDose}
+                onChange={(value) => setCalc((current) => ({ ...current, maxDose: value }))}
+              />
+              <CalcResult
+                label="Dose total"
+                value={
+                  maxDose > 0 && totalDose > maxDose
+                    ? `${formatCalc(cappedDose, " mg")} (limitada ao máximo)`
+                    : formatCalc(cappedDose, " mg")
+                }
+              />
+              <CalcResult
+                label="Manutenção pediátrica"
+                value={formatCalc(maintenanceFluid, " mL/dia")}
+              />
+              <CalcResult
+                label="Manutenção por hora"
+                value={formatCalc(maintenanceFluid / 24, " mL/h")}
+              />
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-4">
+              <CalcInput
+                label="mcg/kg/min"
+                value={calc.infusionDose}
+                onChange={(value) => setCalc((current) => ({ ...current, infusionDose: value }))}
+              />
+              <CalcInput
+                label="Concentração (mcg/mL)"
+                value={calc.concentration}
+                onChange={(value) => setCalc((current) => ({ ...current, concentration: value }))}
+              />
+              <CalcResult label="Infusão" value={formatCalc(infusionRate, " mL/h")} />
+              <CalcResult label="Fórmula" value="dose x peso x 60 / concentração" />
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-4">
+              <CalcInput
+                label="Volume (mL)"
+                value={calc.volume}
+                onChange={(value) => setCalc((current) => ({ ...current, volume: value }))}
+              />
+              <CalcInput
+                label="Tempo (min)"
+                value={calc.minutes}
+                onChange={(value) => setCalc((current) => ({ ...current, minutes: value }))}
+              />
+              <CalcInput
+                label="Fator gotas"
+                value={calc.dropFactor}
+                onChange={(value) => setCalc((current) => ({ ...current, dropFactor: value }))}
+              />
+              <CalcResult label="Gotejamento" value={formatCalc(dropsPerMinute, " gotas/min")} />
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-4">
+              <CalcInput
+                label="Idade"
+                value={calc.age}
+                onChange={(value) => setCalc((current) => ({ ...current, age: value }))}
+              />
+              <CalcInput
+                label="Creatinina"
+                value={calc.creatinine}
+                onChange={(value) => setCalc((current) => ({ ...current, creatinine: value }))}
+              />
+              <Select
+                value={calc.sex}
+                onValueChange={(value) => setCalc((current) => ({ ...current, sex: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="female">Feminino</SelectItem>
+                  <SelectItem value="male">Masculino</SelectItem>
+                </SelectContent>
+              </Select>
+              <CalcResult
+                label="Cockcroft-Gault"
+                value={formatCalc(creatinineClearance, " mL/min")}
+              />
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-5">
+              <CalcInput
+                label="Na"
+                value={calc.sodium}
+                onChange={(value) => setCalc((current) => ({ ...current, sodium: value }))}
+              />
+              <CalcInput
+                label="Cl"
+                value={calc.chloride}
+                onChange={(value) => setCalc((current) => ({ ...current, chloride: value }))}
+              />
+              <CalcInput
+                label="HCO3"
+                value={calc.bicarbonate}
+                onChange={(value) => setCalc((current) => ({ ...current, bicarbonate: value }))}
+              />
+              <CalcInput
+                label="Glicose"
+                value={calc.glucose}
+                onChange={(value) => setCalc((current) => ({ ...current, glucose: value }))}
+              />
+              <div className="grid gap-2">
+                <CalcResult label="Ânion gap" value={formatCalc(anionGap)} />
+                <CalcResult label="Na corrigido" value={formatCalc(correctedSodium, " mEq/L")} />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <div className="space-y-4">
@@ -1189,6 +1441,37 @@ function MiniField({ label, value }: { label: string; value?: string | null }) {
     <div className="rounded border bg-muted/20 p-2">
       <div className="text-[11px] uppercase text-muted-foreground">{label}</div>
       <div className="text-sm whitespace-pre-wrap">{value || "Não informado"}</div>
+    </div>
+  );
+}
+
+function CalcInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <Label className="text-xs">{label}</Label>
+      <Input
+        className="mt-1 h-9"
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
+function CalcResult({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded border bg-muted/20 p-2">
+      <div className="text-[11px] uppercase text-muted-foreground">{label}</div>
+      <div className="text-sm font-semibold">{value}</div>
     </div>
   );
 }
