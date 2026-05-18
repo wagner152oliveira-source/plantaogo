@@ -34,6 +34,7 @@ type Shift = {
   cancel_reason: string | null;
   notes: string | null;
   unit_id: string;
+  collaborator_id: string;
   collaborator: { full_name: string; cpf: string; category: string | null; avatar_url: string | null } | null;
   unit: { name: string } | null;
 };
