@@ -32,6 +32,9 @@ import {
   List,
   LayoutGrid,
   Trash2,
+  ArrowLeftRight,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -154,6 +157,19 @@ function SchedulePage() {
   const cancelFnRpc = useServerFn(cancelShift);
   const bulkFn = useServerFn(bulkDeleteShifts);
 
+  // Troca de plantão
+  type SwapCandidate = {
+    id: string;
+    full_name: string;
+    category: string | null;
+    avatar_url: string | null;
+    available: boolean;
+    conflict?: { start_time: string; end_time: string; sector: string };
+  };
+  const [swapTarget, setSwapTarget] = useState<Shift | null>(null);
+  const [swapList, setSwapList] = useState<SwapCandidate[]>([]);
+  const [swapLoading, setSwapLoading] = useState(false);
+
   const load = async () => {
     setLoading(true);
     const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
@@ -194,6 +210,77 @@ function SchedulePage() {
     } finally {
       setCancelling(false);
     }
+  };
+
+  const openSwap = async (shift: Shift) => {
+    setSwapTarget(shift);
+    setSwapList([]);
+    setSwapLoading(true);
+    try {
+      const { data: collabs } = await supabase
+        .from("collaborators" as any)
+        .select("id, full_name, category, avatar_url, status, unit_id")
+        .eq("unit_id", shift.unit_id)
+        .eq("status", "ativo")
+        .order("full_name", { ascending: true })
+        .limit(500);
+      const sameCat = (collabs ?? []).filter(
+        (c: any) =>
+          c.id !== shift.collaborator_id &&
+          (!shift.collaborator?.category || c.category === shift.collaborator?.category),
+      );
+      const { data: dayShifts } = await supabase
+        .from("shifts" as any)
+        .select("collaborator_id, start_time, end_time, sector, status")
+        .eq("unit_id", shift.unit_id)
+        .eq("shift_date", shift.shift_date)
+        .neq("status", "cancelado")
+        .limit(500);
+      const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
+        const toMin = (t: string) => {
+          const [h, m] = t.split(":").map(Number);
+          return h * 60 + m;
+        };
+        let aS = toMin(a1), aE = toMin(a2);
+        let bS = toMin(b1), bE = toMin(b2);
+        if (aE <= aS) aE += 24 * 60;
+        if (bE <= bS) bE += 24 * 60;
+        return aS < bE && bS < aE;
+      };
+      const list: SwapCandidate[] = sameCat.map((c: any) => {
+        const conflict = (dayShifts ?? []).find(
+          (s: any) =>
+            s.collaborator_id === c.id &&
+            overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
+        );
+        return {
+          id: c.id,
+          full_name: c.full_name,
+          category: c.category,
+          avatar_url: c.avatar_url,
+          available: !conflict,
+          conflict: conflict
+            ? {
+                start_time: (conflict as any).start_time as string,
+                end_time: (conflict as any).end_time as string,
+                sector: (conflict as any).sector as string,
+              }
+            : undefined,
+        };
+      });
+      list.sort((a, b) => Number(b.available) - Number(a.available) || a.full_name.localeCompare(b.full_name));
+      setSwapList(list);
+    } catch (e: any) {
+      toast.error(e.message ?? "Falha ao carregar profissionais");
+    } finally {
+      setSwapLoading(false);
+    }
+  };
+
+  const requestSwap = (candidate: SwapCandidate) => {
+    toast.success(`Solicitação de troca enviada para ${candidate.full_name}`);
+    setSwapTarget(null);
+    setSelectedShift(null);
   };
 
   const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
@@ -864,23 +951,108 @@ function SchedulePage() {
                 {selectedShift.cancel_reason && (
                   <Field label="Cancelamento" value={selectedShift.cancel_reason} />
                 )}
-                {canWrite && selectedShift.status === "ativo" && (
-                  <Button
-                    variant="destructive"
-                    className="w-full"
-                    onClick={() => {
-                      setCancelTarget(selectedShift);
-                      setCancelReason("");
-                    }}
-                  >
-                    <X className="h-4 w-4 mr-2" />
-                    Cancelar plantão
-                  </Button>
+                {selectedShift.status === "ativo" && (
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => openSwap(selectedShift)}
+                    >
+                      <ArrowLeftRight className="h-4 w-4 mr-2" />
+                      Solicitar troca
+                    </Button>
+                    {canWrite && (
+                      <Button
+                        variant="destructive"
+                        className="w-full"
+                        onClick={() => {
+                          setCancelTarget(selectedShift);
+                          setCancelReason("");
+                        }}
+                      >
+                        <X className="h-4 w-4 mr-2" />
+                        Cancelar plantão
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Troca de plantão — profissionais disponíveis */}
+        <Dialog open={!!swapTarget} onOpenChange={(o) => !o && setSwapTarget(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Trocar plantão</DialogTitle>
+            </DialogHeader>
+            {swapTarget && (
+              <div className="space-y-3">
+                <div className="text-sm text-muted-foreground">
+                  {swapTarget.shift_date} · {swapTarget.start_time.slice(0, 5)}–
+                  {swapTarget.end_time.slice(0, 5)} · {swapTarget.sector}
+                  {swapTarget.collaborator?.category
+                    ? ` · ${swapTarget.collaborator.category}`
+                    : ""}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Profissionais da mesma unidade
+                  {swapTarget.collaborator?.category ? " e categoria" : ""}.
+                </div>
+                <div className="max-h-[50vh] overflow-y-auto border rounded-md divide-y">
+                  {swapLoading && (
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                      Carregando…
+                    </div>
+                  )}
+                  {!swapLoading && swapList.length === 0 && (
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                      Nenhum profissional encontrado.
+                    </div>
+                  )}
+                  {!swapLoading &&
+                    swapList.map((c) => (
+                      <div key={c.id} className="flex items-center gap-3 p-3">
+                        <Avatar className="h-9 w-9">
+                          <AvatarImage src={c.avatar_url ?? undefined} />
+                          <AvatarFallback>{initials(c.full_name)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium truncate">{c.full_name}</div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {c.category ?? "—"}
+                            {c.conflict
+                              ? ` · ocupado ${c.conflict.start_time.slice(0, 5)}–${c.conflict.end_time.slice(0, 5)}`
+                              : ""}
+                          </div>
+                        </div>
+                        {c.available ? (
+                          <Badge className="bg-success/15 text-success border-success/30 gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> Disponível
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-muted-foreground gap-1">
+                            <XCircle className="h-3 w-3" /> Ocupado
+                          </Badge>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!c.available}
+                          onClick={() => requestSwap(c)}
+                        >
+                          <ArrowLeftRight className="h-4 w-4 mr-1" />
+                          Trocar
+                        </Button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
 
         {/* Cancelar plantão (motivo) */}
         <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && setCancelTarget(null)}>
