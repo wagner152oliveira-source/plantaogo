@@ -34,7 +34,11 @@ export const listActiveUnits = createServerFn({ method: "GET" }).handler(
   async () => {
     const supabase = getPublicSupabase();
 
-    const { data, error } = await supabase.rpc("list_active_units");
+    const { data, error } = await supabase
+      .from("units")
+      .select("id, name")
+      .eq("active", true)
+      .order("name", { ascending: true });
 
     if (error) throw new Error(error.message);
     return (data ?? []) as { id: string; name: string }[];
