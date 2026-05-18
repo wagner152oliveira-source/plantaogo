@@ -202,7 +202,6 @@ function SchedulePage() {
     // Mescla segmentos do mesmo colaborador no mesmo dia (ex.: 19:00–23:59 + 00:00–07:00 -> 19:00–07:00)
     // Mantém turnos diurnos intactos; só funde quando há ao menos um segmento noturno.
     const mergeKey = (s: Shift) => `${s.collaborator_id}|${s.unit_id}|${s.sector}|${s.shift_type}`;
-    const minOf = (a: string, b: string) => (a < b ? a : b);
     const maxOf = (a: string, b: string) => (a > b ? a : b);
     const merged = new Map<string, Shift[]>();
     m.forEach((list, date) => {
