@@ -4,7 +4,7 @@ import {
   ClipboardList, ChevronLeft, ChevronRight, ChevronDown, Stethoscope,
   UserPlus, ShieldCheck, Upload, Plus, Eye,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { AppRole } from "@/hooks/use-auth";
 
@@ -37,14 +37,22 @@ function visible(item: Item, roles: AppRole[]): boolean {
 }
 
 export function AppSidebar({ roles }: { roles: AppRole[] }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("sidebar:collapsed") === "1";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("sidebar:collapsed", collapsed ? "1" : "0");
+    }
+  }, [collapsed]);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ Escalas: true });
   const location = useLocation();
 
-  const items = baseItems
+  const items = useMemo(() => baseItems
     .filter((i) => visible(i, roles))
     .map((i) => isGroup(i) ? { ...i, children: i.children.filter((c) => visible(c, roles)) } : i)
-    .filter((i) => !isGroup(i) || i.children.length > 0);
+    .filter((i) => !isGroup(i) || i.children.length > 0), [roles]);
 
   const linkClass = (active: boolean) => cn(
     "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",

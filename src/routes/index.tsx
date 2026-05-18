@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarDays, ArrowLeftRight, Users, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
@@ -9,19 +9,19 @@ export const Route = createFileRoute("/")({
 });
 
 function DashboardPage() {
-  const [pendingRequests, setPendingRequests] = useState<number>(0);
-  const [activeUsers, setActiveUsers] = useState<number>(0);
-
-  useEffect(() => {
-    (async () => {
+  const { data } = useQuery({
+    queryKey: ["dashboard", "stats"],
+    staleTime: 60_000,
+    queryFn: async () => {
       const [{ count: pend }, { count: users }] = await Promise.all([
         supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pendente"),
         supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "ativo"),
       ]);
-      setPendingRequests(pend ?? 0);
-      setActiveUsers(users ?? 0);
-    })();
-  }, []);
+      return { pendingRequests: pend ?? 0, activeUsers: users ?? 0 };
+    },
+  });
+  const pendingRequests = data?.pendingRequests ?? 0;
+  const activeUsers = data?.activeUsers ?? 0;
 
   const stats = [
     { label: "Próximos Plantões", value: 0, icon: CalendarDays, color: "text-primary" },
