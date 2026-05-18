@@ -76,6 +76,7 @@ type Form = {
   start_time: string;
   duration: "6" | "12" | "24";
   shift_type: string;
+  shifts_count: number;
   notes: string;
   exists?: boolean;
 };
@@ -84,7 +85,7 @@ const EMPTY: Form = {
   cpf: "", full_name: "", category: "enfermeiro", sector: "",
   month: now.getMonth() + 1, year: now.getFullYear(),
   start_day: 1, profile: "fixed_weekdays", weekdays: [1, 2, 3, 4, 5], free_dates: [],
-  start_time: "07:00", duration: "12", shift_type: "diurno", notes: "",
+  start_time: "07:00", duration: "12", shift_type: "diurno", shifts_count: 0, notes: "",
 };
 
 function addMinutes(time: string, mins: number) {
