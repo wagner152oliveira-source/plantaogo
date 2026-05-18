@@ -270,7 +270,8 @@ function SchedulePage() {
                   {cells.filter(c => c.date && (byDate.get(c.key)?.length ?? 0) > 0).map(c => {
                     const dayShifts = byDate.get(c.key) ?? [];
                     const isToday = c.date!.toDateString() === today.toDateString();
-                    return (
+                    const diurnos = dayShifts.filter(s => isDaytime(s.start_time));
+                    const noturnos = dayShifts.filter(s => !isDaytime(s.start_time));
                       <div key={c.key} className={cn("border rounded-md p-3", isToday && "border-primary")}>
                         <div className="flex items-center justify-between mb-2">
                           <div className="font-medium text-sm">{c.date!.getDate()} {MONTHS[month].slice(0, 3)} · {WEEKDAYS[c.date!.getDay()]}</div>
