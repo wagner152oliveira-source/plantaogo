@@ -95,6 +95,9 @@ function LoginPage() {
                 Solicitar acesso
               </Link>
             </p>
+            <p className="mt-2 text-center text-xs font-medium text-muted-foreground">
+              LW Saúde LTDA
+            </p>
           </CardContent>
         </Card>
       </div>
