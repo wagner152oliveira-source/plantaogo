@@ -6,6 +6,7 @@ import {
   BookOpen,
   Calculator,
   CalendarClock,
+  ChevronDown,
   ClipboardList,
   Eye,
   FileText,
@@ -26,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -146,6 +148,23 @@ const STATUS_LABELS: Record<ProtocolStatus, string> = {
   publicado: "Publicado",
   inativo: "Inativo",
 };
+
+const COLLAPSIBLE_SECTION_KEYS = [
+  "clinical-warning",
+  "medications",
+  "calculations",
+  "filters",
+  "most-accessed",
+  "contents",
+  "details",
+] as const;
+
+type CollapsibleSectionKey = (typeof COLLAPSIBLE_SECTION_KEYS)[number];
+
+const EXPANDED_SECTIONS = COLLAPSIBLE_SECTION_KEYS.reduce(
+  (acc, key) => ({ ...acc, [key]: true }),
+  {} as Record<CollapsibleSectionKey, boolean>,
+);
 
 const EMPTY_FORM: ProtocolForm = {
   category_id: "",
@@ -311,6 +330,8 @@ function ProtocolsPage() {
   const [accessFilter, setAccessFilter] = useState<"all" | "free" | "premium">("all");
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [quickMode, setQuickMode] = useState(false);
+  const [openSections, setOpenSections] =
+    useState<Record<CollapsibleSectionKey, boolean>>(EXPANDED_SECTIONS);
   const [medicationFilter, setMedicationFilter] = useState("all");
   const [calc, setCalc] = useState({
     weight: "",
@@ -618,6 +639,20 @@ function ProtocolsPage() {
   const locked = selectedProtocol
     ? !canOpenPremium(selectedProtocol, hasPremium, canManage)
     : false;
+  const allSectionsOpen = COLLAPSIBLE_SECTION_KEYS.every((key) => openSections[key]);
+
+  function toggleSection(key: CollapsibleSectionKey, open: boolean) {
+    setOpenSections((current) => ({ ...current, [key]: open }));
+  }
+
+  function setAllSections(open: boolean) {
+    setOpenSections(
+      COLLAPSIBLE_SECTION_KEYS.reduce(
+        (acc, key) => ({ ...acc, [key]: open }),
+        {} as Record<CollapsibleSectionKey, boolean>,
+      ),
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -629,6 +664,12 @@ function ProtocolsPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setAllSections(!allSectionsOpen)}>
+            <ChevronDown
+              className={cn("h-4 w-4 mr-2 transition-transform", allSectionsOpen && "rotate-180")}
+            />
+            {allSectionsOpen ? "Recolher todos" : "Expandir todos"}
+          </Button>
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="h-4 w-4 mr-2" />
             Imprimir/PDF
@@ -642,265 +683,266 @@ function ProtocolsPage() {
         </div>
       </div>
 
-      <Card className="border-warning/40 bg-warning/10">
-        <CardContent className="p-4 flex gap-3 text-sm">
-          <ShieldAlert className="h-5 w-5 shrink-0 text-warning" />
-          <p>
-            As prescrições e protocolos são ferramentas de apoio à decisão clínica e não substituem
-            avaliação individual do paciente, julgamento profissional, protocolos locais e
-            responsabilidade técnica do prescritor.
-          </p>
-        </CardContent>
-      </Card>
+      <CollapsibleCard
+        open={openSections["clinical-warning"]}
+        onOpenChange={(open) => toggleSection("clinical-warning", open)}
+        title="Aviso clínico"
+        icon={<ShieldAlert className="h-5 w-5 shrink-0 text-warning" />}
+        className="border-warning/40 bg-warning/10"
+        contentClassName="px-4 pb-4 pt-0 text-sm"
+      >
+        <p>
+          As prescrições e protocolos são ferramentas de apoio à decisão clínica e não substituem
+          avaliação individual do paciente, julgamento profissional, protocolos locais e
+          responsabilidade técnica do prescritor.
+        </p>
+      </CollapsibleCard>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Syringe className="h-4 w-4" />
-                Medicações rápidas
-              </CardTitle>
-              <Select value={medicationFilter} onValueChange={setMedicationFilter}>
-                <SelectTrigger className="w-[190px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todas</SelectItem>
-                  {medicationCategories.map((category) => (
-                    <SelectItem key={category} value={category}>
-                      {category}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-          <CardContent className="grid max-h-[620px] gap-3 overflow-y-auto md:grid-cols-2 xl:grid-cols-1">
-            {visibleMedications.map((medication) => (
-              <div key={medication.name} className="rounded-md border p-3 text-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-semibold">{medication.name}</div>
-                    <div className="text-xs text-muted-foreground">{medication.category}</div>
-                  </div>
-                  <Badge variant="outline">{medication.route}</Badge>
+        <CollapsibleCard
+          open={openSections.medications}
+          onOpenChange={(open) => toggleSection("medications", open)}
+          title="Medicações rápidas"
+          icon={<Syringe className="h-4 w-4" />}
+          actions={
+            <Select value={medicationFilter} onValueChange={setMedicationFilter}>
+              <SelectTrigger className="w-[190px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas</SelectItem>
+                {medicationCategories.map((category) => (
+                  <SelectItem key={category} value={category}>
+                    {category}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+          contentClassName="grid max-h-[620px] gap-3 overflow-y-auto pt-0 md:grid-cols-2 xl:grid-cols-1"
+        >
+          {visibleMedications.map((medication) => (
+            <div key={medication.name} className="rounded-md border p-3 text-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold">{medication.name}</div>
+                  <div className="text-xs text-muted-foreground">{medication.category}</div>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">{medication.indication}</p>
-                <div className="mt-3 grid gap-2 text-xs">
-                  <MiniField label="Adulto" value={medication.adultDose} />
-                  <MiniField label="Pediatria" value={medication.pediatricDose} />
-                  <MiniField label="Segurança" value={medication.safety} />
-                  <MiniField label="Referência" value={medication.reference} />
-                </div>
+                <Badge variant="outline">{medication.route}</Badge>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Calculator className="h-4 w-4" />
-              Cálculos clínicos
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-3 md:grid-cols-3">
-              <CalcInput
-                label="Peso (kg)"
-                value={calc.weight}
-                onChange={(value) => setCalc((current) => ({ ...current, weight: value }))}
-              />
-              <CalcInput
-                label="Dose (mg/kg)"
-                value={calc.doseMgKg}
-                onChange={(value) => setCalc((current) => ({ ...current, doseMgKg: value }))}
-              />
-              <CalcInput
-                label="Dose máxima (mg)"
-                value={calc.maxDose}
-                onChange={(value) => setCalc((current) => ({ ...current, maxDose: value }))}
-              />
-              <CalcResult
-                label="Dose total"
-                value={
-                  maxDose > 0 && totalDose > maxDose
-                    ? `${formatCalc(cappedDose, " mg")} (limitada ao máximo)`
-                    : formatCalc(cappedDose, " mg")
-                }
-              />
-              <CalcResult
-                label="Manutenção pediátrica"
-                value={formatCalc(maintenanceFluid, " mL/dia")}
-              />
-              <CalcResult
-                label="Manutenção por hora"
-                value={formatCalc(maintenanceFluid / 24, " mL/h")}
-              />
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-4">
-              <CalcInput
-                label="mcg/kg/min"
-                value={calc.infusionDose}
-                onChange={(value) => setCalc((current) => ({ ...current, infusionDose: value }))}
-              />
-              <CalcInput
-                label="Concentração (mcg/mL)"
-                value={calc.concentration}
-                onChange={(value) => setCalc((current) => ({ ...current, concentration: value }))}
-              />
-              <CalcResult label="Infusão" value={formatCalc(infusionRate, " mL/h")} />
-              <CalcResult label="Fórmula" value="dose x peso x 60 / concentração" />
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-4">
-              <CalcInput
-                label="Volume (mL)"
-                value={calc.volume}
-                onChange={(value) => setCalc((current) => ({ ...current, volume: value }))}
-              />
-              <CalcInput
-                label="Tempo (min)"
-                value={calc.minutes}
-                onChange={(value) => setCalc((current) => ({ ...current, minutes: value }))}
-              />
-              <CalcInput
-                label="Fator gotas"
-                value={calc.dropFactor}
-                onChange={(value) => setCalc((current) => ({ ...current, dropFactor: value }))}
-              />
-              <CalcResult label="Gotejamento" value={formatCalc(dropsPerMinute, " gotas/min")} />
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-4">
-              <CalcInput
-                label="Idade"
-                value={calc.age}
-                onChange={(value) => setCalc((current) => ({ ...current, age: value }))}
-              />
-              <CalcInput
-                label="Creatinina"
-                value={calc.creatinine}
-                onChange={(value) => setCalc((current) => ({ ...current, creatinine: value }))}
-              />
-              <Select
-                value={calc.sex}
-                onValueChange={(value) => setCalc((current) => ({ ...current, sex: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="female">Feminino</SelectItem>
-                  <SelectItem value="male">Masculino</SelectItem>
-                </SelectContent>
-              </Select>
-              <CalcResult
-                label="Cockcroft-Gault"
-                value={formatCalc(creatinineClearance, " mL/min")}
-              />
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-5">
-              <CalcInput
-                label="Na"
-                value={calc.sodium}
-                onChange={(value) => setCalc((current) => ({ ...current, sodium: value }))}
-              />
-              <CalcInput
-                label="Cl"
-                value={calc.chloride}
-                onChange={(value) => setCalc((current) => ({ ...current, chloride: value }))}
-              />
-              <CalcInput
-                label="HCO3"
-                value={calc.bicarbonate}
-                onChange={(value) => setCalc((current) => ({ ...current, bicarbonate: value }))}
-              />
-              <CalcInput
-                label="Glicose"
-                value={calc.glucose}
-                onChange={(value) => setCalc((current) => ({ ...current, glucose: value }))}
-              />
-              <div className="grid gap-2">
-                <CalcResult label="Ânion gap" value={formatCalc(anionGap)} />
-                <CalcResult label="Na corrigido" value={formatCalc(correctedSodium, " mEq/L")} />
+              <p className="mt-2 text-xs text-muted-foreground">{medication.indication}</p>
+              <div className="mt-3 grid gap-2 text-xs">
+                <MiniField label="Adulto" value={medication.adultDose} />
+                <MiniField label="Pediatria" value={medication.pediatricDose} />
+                <MiniField label="Segurança" value={medication.safety} />
+                <MiniField label="Referência" value={medication.reference} />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          ))}
+        </CollapsibleCard>
+
+        <CollapsibleCard
+          open={openSections.calculations}
+          onOpenChange={(open) => toggleSection("calculations", open)}
+          title="Cálculos clínicos"
+          icon={<Calculator className="h-4 w-4" />}
+          contentClassName="space-y-4 pt-0"
+        >
+          <div className="grid gap-3 md:grid-cols-3">
+            <CalcInput
+              label="Peso (kg)"
+              value={calc.weight}
+              onChange={(value) => setCalc((current) => ({ ...current, weight: value }))}
+            />
+            <CalcInput
+              label="Dose (mg/kg)"
+              value={calc.doseMgKg}
+              onChange={(value) => setCalc((current) => ({ ...current, doseMgKg: value }))}
+            />
+            <CalcInput
+              label="Dose máxima (mg)"
+              value={calc.maxDose}
+              onChange={(value) => setCalc((current) => ({ ...current, maxDose: value }))}
+            />
+            <CalcResult
+              label="Dose total"
+              value={
+                maxDose > 0 && totalDose > maxDose
+                  ? `${formatCalc(cappedDose, " mg")} (limitada ao máximo)`
+                  : formatCalc(cappedDose, " mg")
+              }
+            />
+            <CalcResult
+              label="Manutenção pediátrica"
+              value={formatCalc(maintenanceFluid, " mL/dia")}
+            />
+            <CalcResult
+              label="Manutenção por hora"
+              value={formatCalc(maintenanceFluid / 24, " mL/h")}
+            />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-4">
+            <CalcInput
+              label="mcg/kg/min"
+              value={calc.infusionDose}
+              onChange={(value) => setCalc((current) => ({ ...current, infusionDose: value }))}
+            />
+            <CalcInput
+              label="Concentração (mcg/mL)"
+              value={calc.concentration}
+              onChange={(value) => setCalc((current) => ({ ...current, concentration: value }))}
+            />
+            <CalcResult label="Infusão" value={formatCalc(infusionRate, " mL/h")} />
+            <CalcResult label="Fórmula" value="dose x peso x 60 / concentração" />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-4">
+            <CalcInput
+              label="Volume (mL)"
+              value={calc.volume}
+              onChange={(value) => setCalc((current) => ({ ...current, volume: value }))}
+            />
+            <CalcInput
+              label="Tempo (min)"
+              value={calc.minutes}
+              onChange={(value) => setCalc((current) => ({ ...current, minutes: value }))}
+            />
+            <CalcInput
+              label="Fator gotas"
+              value={calc.dropFactor}
+              onChange={(value) => setCalc((current) => ({ ...current, dropFactor: value }))}
+            />
+            <CalcResult label="Gotejamento" value={formatCalc(dropsPerMinute, " gotas/min")} />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-4">
+            <CalcInput
+              label="Idade"
+              value={calc.age}
+              onChange={(value) => setCalc((current) => ({ ...current, age: value }))}
+            />
+            <CalcInput
+              label="Creatinina"
+              value={calc.creatinine}
+              onChange={(value) => setCalc((current) => ({ ...current, creatinine: value }))}
+            />
+            <Select
+              value={calc.sex}
+              onValueChange={(value) => setCalc((current) => ({ ...current, sex: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="female">Feminino</SelectItem>
+                <SelectItem value="male">Masculino</SelectItem>
+              </SelectContent>
+            </Select>
+            <CalcResult
+              label="Cockcroft-Gault"
+              value={formatCalc(creatinineClearance, " mL/min")}
+            />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-5">
+            <CalcInput
+              label="Na"
+              value={calc.sodium}
+              onChange={(value) => setCalc((current) => ({ ...current, sodium: value }))}
+            />
+            <CalcInput
+              label="Cl"
+              value={calc.chloride}
+              onChange={(value) => setCalc((current) => ({ ...current, chloride: value }))}
+            />
+            <CalcInput
+              label="HCO3"
+              value={calc.bicarbonate}
+              onChange={(value) => setCalc((current) => ({ ...current, bicarbonate: value }))}
+            />
+            <CalcInput
+              label="Glicose"
+              value={calc.glucose}
+              onChange={(value) => setCalc((current) => ({ ...current, glucose: value }))}
+            />
+            <div className="grid gap-2">
+              <CalcResult label="Ânion gap" value={formatCalc(anionGap)} />
+              <CalcResult label="Na corrigido" value={formatCalc(correctedSodium, " mEq/L")} />
+            </div>
+          </div>
+        </CollapsibleCard>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <Card>
-            <CardContent className="p-4 space-y-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Condição, medicamento, CID ou palavra-chave"
-                  className="pl-9"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Categoria" />
+          <CollapsibleCard
+            open={openSections.filters}
+            onOpenChange={(open) => toggleSection("filters", open)}
+            title="Filtros e busca"
+            icon={<Search className="h-4 w-4" />}
+            contentClassName="space-y-3 pt-0"
+          >
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Condição, medicamento, CID ou palavra-chave"
+                className="pl-9"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={accessFilter} onValueChange={(value) => setAccessFilter(value as any)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos acessos</SelectItem>
+                  <SelectItem value="free">Gratuitos</SelectItem>
+                  <SelectItem value="premium">Premium</SelectItem>
+                </SelectContent>
+              </Select>
+              {canManage && (
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => setStatusFilter(value as ProtocolStatus | "all")}
+                >
+                  <SelectTrigger className="col-span-2">
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Todas</SelectItem>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        {category.name}
+                    <SelectItem value="all">Todos os status</SelectItem>
+                    {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <Select
-                  value={accessFilter}
-                  onValueChange={(value) => setAccessFilter(value as any)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todos acessos</SelectItem>
-                    <SelectItem value="free">Gratuitos</SelectItem>
-                    <SelectItem value="premium">Premium</SelectItem>
-                  </SelectContent>
-                </Select>
-                {canManage && (
-                  <Select
-                    value={statusFilter}
-                    onValueChange={(value) => setStatusFilter(value as ProtocolStatus | "all")}
-                  >
-                    <SelectTrigger className="col-span-2">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todos os status</SelectItem>
-                      {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={favoriteOnly}
-                  onCheckedChange={(checked) => setFavoriteOnly(!!checked)}
-                />
-                Ver apenas favoritos
-              </label>
-            </CardContent>
-          </Card>
+              )}
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={favoriteOnly}
+                onCheckedChange={(checked) => setFavoriteOnly(!!checked)}
+              />
+              Ver apenas favoritos
+            </label>
+          </CollapsibleCard>
 
           <div className="grid grid-cols-3 gap-2">
             <Stat
@@ -911,107 +953,111 @@ function ProtocolsPage() {
             <Stat label="Premium" value={protocols.filter((p) => p.is_premium).length} />
           </div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Eye className="h-4 w-4" />
-                Mais acessados
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {mostAccessed.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Sem acessos registrados.</p>
-              ) : (
-                mostAccessed.map((protocol) => (
-                  <button
-                    key={protocol.id}
-                    className="block w-full text-left text-xs rounded border p-2 hover:bg-muted/50"
-                    onClick={() => setSelected(protocol)}
-                  >
-                    <span className="font-medium line-clamp-1">{protocol.title}</span>
-                    <span className="text-muted-foreground">{protocol.access_count} acesso(s)</span>
-                  </button>
-                ))
-              )}
-            </CardContent>
-          </Card>
+          <CollapsibleCard
+            open={openSections["most-accessed"]}
+            onOpenChange={(open) => toggleSection("most-accessed", open)}
+            title="Mais acessados"
+            icon={<Eye className="h-4 w-4" />}
+            titleClassName="text-sm"
+            contentClassName="space-y-2 pt-0"
+          >
+            {mostAccessed.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Sem acessos registrados.</p>
+            ) : (
+              mostAccessed.map((protocol) => (
+                <button
+                  key={protocol.id}
+                  className="block w-full text-left text-xs rounded border p-2 hover:bg-muted/50"
+                  onClick={() => setSelected(protocol)}
+                >
+                  <span className="font-medium line-clamp-1">{protocol.title}</span>
+                  <span className="text-muted-foreground">{protocol.access_count} acesso(s)</span>
+                </button>
+              ))
+            )}
+          </CollapsibleCard>
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center justify-between">
-                Conteúdos
-                <Badge variant="secondary">{filtered.length}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 max-h-[720px] overflow-y-auto">
-              {loading ? (
-                <p className="text-sm text-muted-foreground py-8 text-center">Carregando...</p>
-              ) : filtered.length === 0 ? (
-                <div className="text-center py-10 text-muted-foreground">
-                  <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-40" />
-                  <p className="text-sm">Nenhum conteúdo encontrado.</p>
-                </div>
-              ) : (
-                filtered.map((protocol) => {
-                  const protocolLocked = !canOpenPremium(protocol, hasPremium, canManage);
-                  const active = selectedProtocol?.id === protocol.id;
-                  return (
-                    <button
-                      key={protocol.id}
-                      onClick={() => setSelected(protocol)}
-                      className={cn(
-                        "w-full rounded-md border p-3 text-left transition-colors hover:bg-muted/40",
-                        active && "border-primary bg-primary/5",
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-medium line-clamp-2">{protocol.title}</div>
-                          <div className="text-xs text-muted-foreground line-clamp-1">
-                            {protocol.category?.name ?? "Sem categoria"}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {protocol.is_premium && (
-                            <Badge variant={protocolLocked ? "secondary" : "default"}>
-                              <Lock className="h-3 w-3 mr-1" />
-                              Premium
-                            </Badge>
-                          )}
-                          {favorites.has(protocol.id) && (
-                            <Star className="h-4 w-4 fill-warning text-warning" />
-                          )}
+          <CollapsibleCard
+            open={openSections.contents}
+            onOpenChange={(open) => toggleSection("contents", open)}
+            title="Conteúdos"
+            icon={<BookOpen className="h-4 w-4" />}
+            actions={<Badge variant="secondary">{filtered.length}</Badge>}
+            contentClassName="space-y-2 max-h-[720px] overflow-y-auto pt-0"
+          >
+            {loading ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">Carregando...</p>
+            ) : filtered.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                <p className="text-sm">Nenhum conteúdo encontrado.</p>
+              </div>
+            ) : (
+              filtered.map((protocol) => {
+                const protocolLocked = !canOpenPremium(protocol, hasPremium, canManage);
+                const active = selectedProtocol?.id === protocol.id;
+                return (
+                  <button
+                    key={protocol.id}
+                    onClick={() => setSelected(protocol)}
+                    className={cn(
+                      "w-full rounded-md border p-3 text-left transition-colors hover:bg-muted/40",
+                      active && "border-primary bg-primary/5",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-medium line-clamp-2">{protocol.title}</div>
+                        <div className="text-xs text-muted-foreground line-clamp-1">
+                          {protocol.category?.name ?? "Sem categoria"}
                         </div>
                       </div>
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        <Badge variant={statusVariant(protocol.status) as any}>
-                          {STATUS_LABELS[protocol.status]}
-                        </Badge>
-                        {(protocol.cid_codes ?? []).slice(0, 2).map((cid) => (
-                          <Badge key={cid} variant="outline">
-                            {cid}
+                      <div className="flex items-center gap-1 shrink-0">
+                        {protocol.is_premium && (
+                          <Badge variant={protocolLocked ? "secondary" : "default"}>
+                            <Lock className="h-3 w-3 mr-1" />
+                            Premium
                           </Badge>
-                        ))}
+                        )}
+                        {favorites.has(protocol.id) && (
+                          <Star className="h-4 w-4 fill-warning text-warning" />
+                        )}
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground line-clamp-2">
-                        {protocol.quick_summary || protocol.clinical_situation || "Sem resumo."}
-                      </p>
-                    </button>
-                  );
-                })
-              )}
-            </CardContent>
-          </Card>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      <Badge variant={statusVariant(protocol.status) as any}>
+                        {STATUS_LABELS[protocol.status]}
+                      </Badge>
+                      {(protocol.cid_codes ?? []).slice(0, 2).map((cid) => (
+                        <Badge key={cid} variant="outline">
+                          {cid}
+                        </Badge>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground line-clamp-2">
+                      {protocol.quick_summary || protocol.clinical_situation || "Sem resumo."}
+                    </p>
+                  </button>
+                );
+              })
+            )}
+          </CollapsibleCard>
 
-          <Card className="min-h-[560px]">
+          <CollapsibleCard
+            open={openSections.details}
+            onOpenChange={(open) => toggleSection("details", open)}
+            title={selectedProtocol?.title ?? "Detalhes do protocolo"}
+            icon={<FileText className="h-4 w-4" />}
+            className="min-h-[560px]"
+            contentClassName="pt-0"
+          >
             {selectedProtocol ? (
               <>
-                <CardHeader className="space-y-3">
+                <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <CardTitle className="text-xl">{selectedProtocol.title}</CardTitle>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Badge variant={statusVariant(selectedProtocol.status) as any}>
                           {STATUS_LABELS[selectedProtocol.status]}
@@ -1058,8 +1104,8 @@ function ProtocolsPage() {
                       )}
                     </div>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
+                </div>
+                <div className="space-y-4 pt-4">
                   {locked ? (
                     <div className="rounded-md border border-primary/30 bg-primary/5 p-6 text-center">
                       <Lock className="h-8 w-8 mx-auto mb-3 text-primary" />
@@ -1167,17 +1213,17 @@ function ProtocolsPage() {
                       )}
                     </div>
                   )}
-                </CardContent>
+                </div>
               </>
             ) : (
-              <CardContent className="min-h-[560px] flex items-center justify-center text-center text-muted-foreground">
+              <div className="min-h-[560px] flex items-center justify-center text-center text-muted-foreground">
                 <div>
                   <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-40" />
                   <p className="text-sm">Selecione um protocolo para consultar.</p>
                 </div>
-              </CardContent>
+              </div>
             )}
-          </Card>
+          </CollapsibleCard>
         </div>
       </div>
 
@@ -1402,6 +1448,54 @@ function Stat({ label, value }: { label: string; value: number }) {
         <div className="text-[11px] text-muted-foreground">{label}</div>
       </CardContent>
     </Card>
+  );
+}
+
+function CollapsibleCard({
+  open,
+  onOpenChange,
+  title,
+  icon,
+  actions,
+  children,
+  className,
+  contentClassName,
+  headerClassName,
+  titleClassName,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: ReactNode;
+  icon?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  contentClassName?: string;
+  headerClassName?: string;
+  titleClassName?: string;
+}) {
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange}>
+      <Card className={className}>
+        <CardHeader className={cn("pb-3", headerClassName)}>
+          <div className="flex items-center justify-between gap-3">
+            <CollapsibleTrigger asChild>
+              <button className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                <ChevronDown
+                  className={cn("h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")}
+                />
+                {icon}
+                <CardTitle className={cn("truncate text-base", titleClassName)}>{title}</CardTitle>
+              </button>
+            </CollapsibleTrigger>
+            {actions}
+          </div>
+        </CardHeader>
+        <CollapsibleContent>
+          <CardContent className={contentClassName}>{children}</CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
   );
 }
 
