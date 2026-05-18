@@ -53,9 +53,11 @@ function ImportPage() {
   const [defaultCategory, setDefaultCategory] = useState<string>("enfermeiro");
   const [defaultSector, setDefaultSector] = useState<string>("");
   const [matrixInfo, setMatrixInfo] = useState<{ blocks: number; collaborators: number; unknown: string[] } | null>(null);
+  const [sectors, setSectors] = useState<{ id: string; name: string }[]>([]);
 
   const validateFn = useServerFn(validateShifts);
   const commitFn = useServerFn(commitShifts);
+  const listSectorsFn = useServerFn(listSectors);
 
   useEffect(() => {
     (async () => {
