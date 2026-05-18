@@ -184,6 +184,8 @@ function SchedulePage() {
   const byDate = useMemo(() => {
     const m = new Map<string, Shift[]>();
     filtered.forEach(s => {
+      // Plantões cancelados não devem aparecer no calendário
+      if (s.status === "cancelado") return;
       // Plantões que iniciam de madrugada (00h–05h59) são continuação do plantão
       // noturno do dia anterior — atribuir ao dia de início real (D-1).
       const h = parseInt(s.start_time.slice(0, 2), 10);
