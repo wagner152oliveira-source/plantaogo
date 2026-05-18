@@ -76,6 +76,14 @@ function ImportPage() {
     })();
   }, [user, roles]);
 
+  useEffect(() => {
+    if (!unitId) { setSectors([]); setDefaultSector(""); return; }
+    setDefaultSector("");
+    listSectorsFn({ data: { unitId, onlyActive: true } })
+      .then((rows: any) => setSectors(rows.map((r: any) => ({ id: r.id, name: r.name }))))
+      .catch((e: any) => toast.error(e.message));
+  }, [unitId, listSectorsFn]);
+
   const onFile = async (f: File | null) => {
     if (!f) return;
     setFileName(f.name);
