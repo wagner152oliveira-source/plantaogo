@@ -1,19 +1,17 @@
--- Drop the old policy that causes permission denied for anon role
-DROP POLICY IF EXISTS "Anyone can view active units" ON public.units;
+-- Create a SECURITY DEFINER function that anon can call to list active units.
+-- This bypasses the RLS policy that calls has_role (which anon can't execute).
+CREATE OR REPLACE FUNCTION public.list_active_units()
+RETURNS TABLE (id uuid, name text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT u.id, u.name
+  FROM public.units u
+  WHERE u.active = true
+  ORDER BY u.name;
+$$;
 
--- Create a policy exclusively for anon to only view active units (without calling has_role)
-CREATE POLICY "Anon can view active units"
-ON public.units FOR SELECT
-TO anon
-USING (active = true);
-
--- Create a policy for authenticated users that allows them to view active units, 
--- or view all units if they are admin/gestor
-CREATE POLICY "Authenticated can view active units"
-ON public.units FOR SELECT
-TO authenticated
-USING (
-  active = true 
-  OR public.has_role(auth.uid(), 'admin') 
-  OR public.has_role(auth.uid(), 'gestor')
-);
+-- Allow anon and authenticated to call this function
+GRANT EXECUTE ON FUNCTION public.list_active_units() TO anon, authenticated;
