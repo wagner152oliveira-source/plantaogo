@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { findCollaboratorByCpf, commitShifts } from "@/lib/shifts.functions";
+import { listSectors } from "@/lib/sectors.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/escala/manual")({
