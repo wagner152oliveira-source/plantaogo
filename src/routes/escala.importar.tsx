@@ -182,6 +182,16 @@ function ImportPage() {
                     <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                <div>
+                  <Label>Setor padrão</Label>
+                  <Select value={defaultSector} onValueChange={setDefaultSector} disabled={!unitId || sectors.length === 0}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue placeholder={!unitId ? "Escolha a unidade" : sectors.length ? "Selecione o setor" : "Sem setores ativos"} />
+                    </SelectTrigger>
+                    <SelectContent>{sectors.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">Usado quando a planilha não traz a coluna SETOR.</p>
+                </div>
               </div>
 
               <div className="rounded-md border bg-muted/30 p-3 text-xs space-y-1">
