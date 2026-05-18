@@ -124,6 +124,8 @@ export const validateShifts = createServerFn({ method: "POST" })
 
       const sector = String(raw.sector || "").trim();
       if (!sector) errors.push("Setor obrigatório");
+      else if (!knownSectorSet.has(sector.toLowerCase())) errors.push(`Setor "${sector}" não existe na unidade`);
+      else if (!activeSectorSet.has(sector.toLowerCase())) errors.push(`Setor "${sector}" está inativo`);
       const shiftType = String(raw.shift_type || "").trim();
       if (!shiftType) errors.push("Tipo de plantão obrigatório");
       const fullName = String(raw.full_name || "").trim();
