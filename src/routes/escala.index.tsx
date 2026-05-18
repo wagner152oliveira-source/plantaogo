@@ -1,14 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, Upload, Plus, X } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { CalendarDays, Upload, Plus, X, ChevronLeft, ChevronRight, List, LayoutGrid } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelShift } from "@/lib/shifts.functions";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/escala/")({
   component: SchedulePage,
@@ -24,10 +30,38 @@ type Shift = {
   sector: string;
   status: string;
   cancel_reason: string | null;
+  notes: string | null;
   unit_id: string;
-  collaborator: { full_name: string; cpf: string; category: string | null } | null;
+  collaborator: { full_name: string; cpf: string; category: string | null; avatar_url: string | null } | null;
   unit: { name: string } | null;
 };
+
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function initials(name?: string | null) {
+  if (!name) return "??";
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
+}
+function maskCpf(cpf?: string | null) {
+  if (!cpf) return "—";
+  const d = cpf.replace(/\D/g, "");
+  if (d.length !== 11) return cpf;
+  return `${d.slice(0, 3)}.***.***-${d.slice(9)}`;
+}
+function durationHours(start: string, end: string) {
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  let mins = (eh * 60 + em) - (sh * 60 + sm);
+  if (mins <= 0) mins += 24 * 60;
+  return Math.round(mins / 60);
+}
+function durationBadgeClass(h: number) {
+  if (h <= 6) return "bg-info/15 text-info border-info/30";
+  if (h <= 12) return "bg-warning/15 text-warning border-warning/30";
+  return "bg-primary/15 text-primary border-primary/30";
+}
 
 function SchedulePage() {
   const { roles } = useAuth();
@@ -36,17 +70,38 @@ function SchedulePage() {
   const [loading, setLoading] = useState(true);
   const cancelFn = useServerFn(cancelShift);
 
+  const today = new Date();
+  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(today.getMonth()); // 0-based
+
+  // Filters
+  const [fUnit, setFUnit] = useState<string>("all");
+  const [fSector, setFSector] = useState<string>("all");
+  const [fCategory, setFCategory] = useState<string>("all");
+  const [fProfessional, setFProfessional] = useState<string>("");
+  const [fType, setFType] = useState<string>("all");
+  const [fStatus, setFStatus] = useState<string>("all");
+
+  const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
+
   const load = async () => {
     setLoading(true);
+    const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
+    const nextMonth = month === 11 ? `${year + 1}-01-01` : `${year}-${String(month + 2).padStart(2, "0")}-01`;
     const { data } = await supabase
       .from("shifts" as any)
-      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, unit_id, collaborator:collaborators(full_name, cpf, category), unit:units(name)")
+      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator:collaborators(full_name, cpf, category, avatar_url), unit:units(name)")
+      .gte("shift_date", monthStart)
+      .lt("shift_date", nextMonth)
       .order("shift_date", { ascending: true })
-      .limit(500);
+      .order("start_time", { ascending: true })
+      .limit(2000);
     setShifts((data as any) ?? []);
     setLoading(false);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [year, month]);
 
   const onCancel = async (id: string) => {
     const reason = window.prompt("Justificativa do cancelamento:");
@@ -54,63 +109,315 @@ function SchedulePage() {
     try {
       await cancelFn({ data: { shiftId: id, reason: reason.trim() } });
       toast.success("Plantão cancelado");
+      setSelectedShift(null);
       load();
     } catch (e: any) { toast.error(e.message); }
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold">Escala</h1>
-          <p className="text-muted-foreground text-sm mt-1">Plantões cadastrados</p>
-        </div>
-        {canWrite && (
-          <div className="flex gap-2">
-            <Button asChild variant="outline"><Link to="/escala/importar"><Upload className="h-4 w-4 mr-2" />Importar planilha</Link></Button>
-            <Button asChild><Link to="/escala/manual"><Plus className="h-4 w-4 mr-2" />Cadastrar plantão</Link></Button>
-          </div>
-        )}
-      </div>
+  // Filter options derived from current shifts
+  const units = useMemo(() => Array.from(new Map(shifts.filter(s => s.unit).map(s => [s.unit_id, s.unit!.name])).entries()), [shifts]);
+  const sectors = useMemo(() => Array.from(new Set(shifts.map(s => s.sector).filter(Boolean))), [shifts]);
+  const categories = useMemo(() => Array.from(new Set(shifts.map(s => s.collaborator?.category).filter(Boolean) as string[])), [shifts]);
+  const types = useMemo(() => Array.from(new Set(shifts.map(s => s.shift_type).filter(Boolean))), [shifts]);
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Próximos plantões</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">Carregando…</p>
-          ) : shifts.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              <CalendarDays className="h-10 w-10 mx-auto mb-3 opacity-40" />
-              <p className="text-sm">Nenhum plantão cadastrado ainda.</p>
+  const filtered = useMemo(() => shifts.filter(s => {
+    if (fUnit !== "all" && s.unit_id !== fUnit) return false;
+    if (fSector !== "all" && s.sector !== fSector) return false;
+    if (fCategory !== "all" && s.collaborator?.category !== fCategory) return false;
+    if (fType !== "all" && s.shift_type !== fType) return false;
+    if (fStatus !== "all" && s.status !== fStatus) return false;
+    if (fProfessional.trim() && !(s.collaborator?.full_name ?? "").toLowerCase().includes(fProfessional.trim().toLowerCase())) return false;
+    return true;
+  }), [shifts, fUnit, fSector, fCategory, fType, fStatus, fProfessional]);
+
+  // Group by date (YYYY-MM-DD)
+  const byDate = useMemo(() => {
+    const m = new Map<string, Shift[]>();
+    filtered.forEach(s => {
+      const arr = m.get(s.shift_date) ?? [];
+      arr.push(s);
+      m.set(s.shift_date, arr);
+    });
+    return m;
+  }, [filtered]);
+
+  // Build calendar grid
+  const firstDay = new Date(year, month, 1);
+  const startWeekday = firstDay.getDay(); // 0..6
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: { date: Date | null; key: string }[] = [];
+  for (let i = 0; i < startWeekday; i++) cells.push({ date: null, key: `e${i}` });
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dt = new Date(year, month, d);
+    cells.push({ date: dt, key: dt.toISOString().slice(0, 10) });
+  }
+  while (cells.length % 7 !== 0) cells.push({ date: null, key: `t${cells.length}` });
+
+  const prevMonth = () => { if (month === 0) { setMonth(11); setYear(y => y - 1); } else setMonth(m => m - 1); };
+  const nextMonth = () => { if (month === 11) { setMonth(0); setYear(y => y + 1); } else setMonth(m => m + 1); };
+
+  return (
+    <TooltipProvider>
+      <div className="space-y-6">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="text-2xl font-bold">Escala</h1>
+            <p className="text-muted-foreground text-sm mt-1">Visualização mensal dos plantões</p>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <div className="inline-flex rounded-md border bg-card p-0.5">
+              <Button size="sm" variant={view === "calendar" ? "secondary" : "ghost"} onClick={() => setView("calendar")}>
+                <LayoutGrid className="h-4 w-4 mr-1" /> Calendário
+              </Button>
+              <Button size="sm" variant={view === "list" ? "secondary" : "ghost"} onClick={() => setView("list")}>
+                <List className="h-4 w-4 mr-1" /> Lista
+              </Button>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-muted-foreground border-b">
-                  <tr><th className="py-2 pr-4">Data</th><th className="py-2 pr-4">Horário</th><th className="py-2 pr-4">Profissional</th><th className="py-2 pr-4">Unidade / Setor</th><th className="py-2 pr-4">Tipo</th><th className="py-2 pr-4">Status</th><th></th></tr>
-                </thead>
-                <tbody>
-                  {shifts.map((s) => (
-                    <tr key={s.id} className="border-b last:border-b-0">
-                      <td className="py-2 pr-4 whitespace-nowrap">{s.shift_date}</td>
-                      <td className="py-2 pr-4 whitespace-nowrap">{s.start_time.slice(0, 5)} – {s.end_time.slice(0, 5)}</td>
-                      <td className="py-2 pr-4">{s.collaborator?.full_name ?? "—"}<div className="text-xs text-muted-foreground">{s.collaborator?.cpf}</div></td>
-                      <td className="py-2 pr-4">{s.unit?.name}<div className="text-xs text-muted-foreground">{s.sector}</div></td>
-                      <td className="py-2 pr-4">{s.shift_type}</td>
-                      <td className="py-2 pr-4"><Badge variant={s.status === "ativo" ? "default" : "secondary"}>{s.status}</Badge></td>
-                      <td className="py-2 pr-4 text-right">
-                        {canWrite && s.status === "ativo" && (
-                          <Button size="sm" variant="ghost" onClick={() => onCancel(s.id)}><X className="h-4 w-4" /></Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {canWrite && (
+              <>
+                <Button asChild variant="outline"><Link to="/escala/importar"><Upload className="h-4 w-4 mr-2" />Importar</Link></Button>
+                <Button asChild><Link to="/escala/manual"><Plus className="h-4 w-4 mr-2" />Cadastrar</Link></Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Filtros */}
+        <Card>
+          <CardContent className="pt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <Select value={fUnit} onValueChange={setFUnit}>
+              <SelectTrigger><SelectValue placeholder="Unidade" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Todas unidades</SelectItem>{units.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={fSector} onValueChange={setFSector}>
+              <SelectTrigger><SelectValue placeholder="Setor" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Todos setores</SelectItem>{sectors.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={fCategory} onValueChange={setFCategory}>
+              <SelectTrigger><SelectValue placeholder="Categoria" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Todas categorias</SelectItem>{categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={fType} onValueChange={setFType}>
+              <SelectTrigger><SelectValue placeholder="Tipo" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">Todos tipos</SelectItem>{types.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={fStatus} onValueChange={setFStatus}>
+              <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos status</SelectItem>
+                <SelectItem value="ativo">Ativo</SelectItem>
+                <SelectItem value="cancelado">Cancelado</SelectItem>
+              </SelectContent>
+            </Select>
+            <Input placeholder="Profissional…" value={fProfessional} onChange={e => setFProfessional(e.target.value)} />
+          </CardContent>
+        </Card>
+
+        {/* Navegação de mês */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+            <div className="flex items-center gap-2">
+              <Button size="icon" variant="outline" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button size="icon" variant="outline" onClick={nextMonth}><ChevronRight className="h-4 w-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => { setYear(today.getFullYear()); setMonth(today.getMonth()); }}>Hoje</Button>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <div className="flex items-center gap-2">
+              <Select value={String(month)} onValueChange={v => setMonth(Number(v))}>
+                <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+                <SelectContent>{MONTHS.map((m, i) => <SelectItem key={i} value={String(i)}>{m}</SelectItem>)}</SelectContent>
+              </Select>
+              <Select value={String(year)} onValueChange={v => setYear(Number(v))}>
+                <SelectTrigger className="w-[100px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 7 }, (_, i) => today.getFullYear() - 2 + i).map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <CardTitle className="text-base hidden md:block">{MONTHS[month]} {year}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">Carregando…</p>
+            ) : view === "calendar" ? (
+              <>
+                {/* Desktop grid */}
+                <div className="hidden md:block">
+                  <div className="grid grid-cols-7 gap-px bg-border rounded-md overflow-hidden text-xs">
+                    {WEEKDAYS.map(w => <div key={w} className="bg-muted/50 py-2 text-center font-medium text-muted-foreground">{w}</div>)}
+                    {cells.map(c => {
+                      if (!c.date) return <div key={c.key} className="bg-background min-h-[120px]" />;
+                      const iso = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
+                      const dayShifts = byDate.get(iso) ?? [];
+                      const isToday = c.date.toDateString() === today.toDateString();
+                      const max = 3;
+                      return (
+                        <div key={c.key} className={cn("bg-background min-h-[120px] p-1.5 flex flex-col gap-1", isToday && "ring-2 ring-primary ring-inset")}>
+                          <div className="flex items-center justify-between">
+                            <span className={cn("text-xs font-medium", isToday && "text-primary")}>{c.date.getDate()}</span>
+                            {dayShifts.length > 0 && <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{dayShifts.length}</Badge>}
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            {dayShifts.slice(0, max).map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} />)}
+                            {dayShifts.length > max && (
+                              <button onClick={() => setExpandedDay(iso)} className="text-[10px] text-primary hover:underline text-left mt-0.5">
+                                +{dayShifts.length - max} ver mais
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                {/* Mobile list per day */}
+                <div className="md:hidden space-y-2">
+                  {cells.filter(c => c.date && (byDate.get(c.key)?.length ?? 0) > 0).map(c => {
+                    const dayShifts = byDate.get(c.key) ?? [];
+                    const isToday = c.date!.toDateString() === today.toDateString();
+                    return (
+                      <div key={c.key} className={cn("border rounded-md p-3", isToday && "border-primary")}>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="font-medium text-sm">{c.date!.getDate()} {MONTHS[month].slice(0, 3)} · {WEEKDAYS[c.date!.getDay()]}</div>
+                          <Badge variant="secondary">{dayShifts.length}</Badge>
+                        </div>
+                        <div className="space-y-1.5">{dayShifts.map(s => <ShiftChip key={s.id} shift={s} onClick={() => setSelectedShift(s)} expanded />)}</div>
+                      </div>
+                    );
+                  })}
+                  {[...byDate.values()].flat().length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-8">Nenhum plantão neste mês.</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              // Lista
+              filtered.length === 0 ? (
+                <div className="py-12 text-center text-muted-foreground">
+                  <CalendarDays className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                  <p className="text-sm">Nenhum plantão neste período.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-xs uppercase text-muted-foreground border-b">
+                      <tr><th className="py-2 pr-4">Data</th><th className="py-2 pr-4">Horário</th><th className="py-2 pr-4">Profissional</th><th className="py-2 pr-4">Unidade / Setor</th><th className="py-2 pr-4">Tipo</th><th className="py-2 pr-4">Status</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map(s => (
+                        <tr key={s.id} className="border-b last:border-b-0 hover:bg-muted/30 cursor-pointer" onClick={() => setSelectedShift(s)}>
+                          <td className="py-2 pr-4 whitespace-nowrap">{s.shift_date}</td>
+                          <td className="py-2 pr-4 whitespace-nowrap">{s.start_time.slice(0, 5)} – {s.end_time.slice(0, 5)}</td>
+                          <td className="py-2 pr-4">
+                            <div className="flex items-center gap-2">
+                              <Avatar className="h-6 w-6"><AvatarImage src={s.collaborator?.avatar_url ?? undefined} /><AvatarFallback className="text-[10px]">{initials(s.collaborator?.full_name)}</AvatarFallback></Avatar>
+                              <div>{s.collaborator?.full_name ?? "—"}<div className="text-xs text-muted-foreground">{s.collaborator?.category}</div></div>
+                            </div>
+                          </td>
+                          <td className="py-2 pr-4">{s.unit?.name}<div className="text-xs text-muted-foreground">{s.sector}</div></td>
+                          <td className="py-2 pr-4">{s.shift_type}</td>
+                          <td className="py-2 pr-4"><Badge variant={s.status === "ativo" ? "default" : "secondary"}>{s.status}</Badge></td>
+                          <td className="py-2 pr-4 text-right" onClick={e => e.stopPropagation()}>
+                            {canWrite && s.status === "ativo" && (
+                              <Button size="sm" variant="ghost" onClick={() => onCancel(s.id)}><X className="h-4 w-4" /></Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Modal: dia expandido */}
+        <Dialog open={!!expandedDay} onOpenChange={o => !o && setExpandedDay(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>Plantões em {expandedDay}</DialogTitle></DialogHeader>
+            <div className="space-y-1.5 max-h-[60vh] overflow-y-auto">
+              {(byDate.get(expandedDay ?? "") ?? []).map(s => (
+                <ShiftChip key={s.id} shift={s} expanded onClick={() => { setSelectedShift(s); setExpandedDay(null); }} />
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Modal: detalhes do plantão */}
+        <Dialog open={!!selectedShift} onOpenChange={o => !o && setSelectedShift(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Detalhes do plantão</DialogTitle></DialogHeader>
+            {selectedShift && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-14 w-14">
+                    <AvatarImage src={selectedShift.collaborator?.avatar_url ?? undefined} />
+                    <AvatarFallback>{initials(selectedShift.collaborator?.full_name)}</AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <div className="font-semibold">{selectedShift.collaborator?.full_name ?? "—"}</div>
+                    <div className="text-xs text-muted-foreground">{selectedShift.collaborator?.category ?? "—"}</div>
+                    <div className="text-xs text-muted-foreground">CPF: {maskCpf(selectedShift.collaborator?.cpf)}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <Field label="Unidade" value={selectedShift.unit?.name} />
+                  <Field label="Setor" value={selectedShift.sector} />
+                  <Field label="Data" value={selectedShift.shift_date} />
+                  <Field label="Tipo" value={selectedShift.shift_type} />
+                  <Field label="Início" value={selectedShift.start_time.slice(0, 5)} />
+                  <Field label="Término" value={selectedShift.end_time.slice(0, 5)} />
+                  <Field label="Duração" value={`${durationHours(selectedShift.start_time, selectedShift.end_time)}h`} />
+                  <Field label="Status" value={selectedShift.status} />
+                </div>
+                {selectedShift.notes && <Field label="Observações" value={selectedShift.notes} />}
+                {selectedShift.cancel_reason && <Field label="Cancelamento" value={selectedShift.cancel_reason} />}
+                {canWrite && selectedShift.status === "ativo" && (
+                  <Button variant="destructive" className="w-full" onClick={() => onCancel(selectedShift.id)}>
+                    <X className="h-4 w-4 mr-2" />Cancelar plantão
+                  </Button>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+    </TooltipProvider>
+  );
+}
+
+function Field({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase text-muted-foreground">{label}</div>
+      <div className="text-sm">{value ?? "—"}</div>
     </div>
+  );
+}
+
+function ShiftChip({ shift, onClick, expanded }: { shift: Shift; onClick: () => void; expanded?: boolean }) {
+  const h = durationHours(shift.start_time, shift.end_time);
+  const first = shift.collaborator?.full_name?.split(/\s+/)[0] ?? "—";
+  const content = (
+    <button onClick={onClick} className={cn(
+      "w-full flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-muted/60 text-left border",
+      shift.status === "cancelado" ? "opacity-60 line-through border-dashed" : "border-transparent"
+    )}>
+      <Avatar className="h-5 w-5 shrink-0"><AvatarImage src={shift.collaborator?.avatar_url ?? undefined} /><AvatarFallback className="text-[9px]">{initials(shift.collaborator?.full_name)}</AvatarFallback></Avatar>
+      <span className="truncate text-[11px] flex-1">{expanded ? shift.collaborator?.full_name : first}</span>
+      <span className={cn("text-[9px] px-1 rounded border shrink-0", durationBadgeClass(h))}>{h}h</span>
+      {expanded && <span className="text-[10px] text-muted-foreground">{shift.start_time.slice(0, 5)}</span>}
+    </button>
+  );
+  if (expanded) return content;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{content}</TooltipTrigger>
+      <TooltipContent side="top" className="text-xs">
+        <div className="font-medium">{shift.collaborator?.full_name}</div>
+        <div>{shift.start_time.slice(0, 5)} – {shift.end_time.slice(0, 5)} · {h}h</div>
+        <div className="text-muted-foreground">{shift.sector} · {shift.unit?.name}</div>
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -128,6 +128,7 @@ export type Database = {
       }
       collaborators: {
         Row: {
+          avatar_url: string | null
           category: Database["public"]["Enums"]["user_category"] | null
           council: string | null
           council_number: string | null
@@ -144,6 +145,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          avatar_url?: string | null
           category?: Database["public"]["Enums"]["user_category"] | null
           council?: string | null
           council_number?: string | null
@@ -160,6 +162,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          avatar_url?: string | null
           category?: Database["public"]["Enums"]["user_category"] | null
           council?: string | null
           council_number?: string | null
@@ -187,6 +190,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_url: string | null
           category: Database["public"]["Enums"]["user_category"] | null
           council: string | null
           cpf: string | null
@@ -199,6 +203,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          avatar_url?: string | null
           category?: Database["public"]["Enums"]["user_category"] | null
           council?: string | null
           cpf?: string | null
@@ -211,6 +216,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avatar_url?: string | null
           category?: Database["public"]["Enums"]["user_category"] | null
           council?: string | null
           cpf?: string | null
