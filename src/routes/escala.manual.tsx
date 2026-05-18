@@ -330,15 +330,20 @@ function ManualPage() {
             </div>
           </div>
 
-          <div>
-            <Label>Dias fixos da semana *</Label>
-            <div className="flex flex-wrap gap-3 mt-2">
-              {WEEKDAYS.map((w) => (
-                <label key={w.value} className="flex items-center gap-2 border rounded-md px-3 py-2 cursor-pointer hover:bg-muted/50">
-                  <Checkbox checked={form.weekdays.includes(w.value)} onCheckedChange={() => toggleWeekday(w.value)} />
-                  <span className="text-sm">{w.label}</span>
-                </label>
-              ))}
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <Label>Quantidade de plantões no mês *</Label>
+              <Input
+                type="number"
+                min={1}
+                max={daysInMonth(form.year, form.month)}
+                className="mt-1"
+                value={form.shifts_count}
+                onChange={(e) => setForm((f) => ({ ...f, shifts_count: Math.max(1, parseInt(e.target.value || "0", 10) || 0) }))}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Distribuídos uniformemente em {daysInMonth(form.year, form.month)} dias do mês.
+              </p>
             </div>
           </div>
 
