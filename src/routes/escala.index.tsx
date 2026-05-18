@@ -260,7 +260,11 @@ function SchedulePage() {
           avatar_url: c.avatar_url,
           available: !conflict,
           conflict: conflict
-            ? { start_time: conflict.start_time, end_time: conflict.end_time, sector: conflict.sector }
+            ? {
+                start_time: (conflict as any).start_time as string,
+                end_time: (conflict as any).end_time as string,
+                sector: (conflict as any).sector as string,
+              }
             : undefined,
         };
       });
