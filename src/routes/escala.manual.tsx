@@ -57,7 +57,7 @@ type Form = {
   sector: string;
   month: number;
   year: number;
-  weekdays: number[];
+  shifts_count: number;
   start_time: string;
   duration: "6" | "12" | "24";
   shift_type: string;
@@ -67,7 +67,7 @@ type Form = {
 
 const EMPTY: Form = {
   cpf: "", full_name: "", category: "enfermeiro", sector: "",
-  month: now.getMonth() + 1, year: now.getFullYear(), weekdays: [],
+  month: now.getMonth() + 1, year: now.getFullYear(), shifts_count: 10,
   start_time: "07:00", duration: "12", shift_type: "diurno", notes: "",
 };
 
@@ -96,14 +96,26 @@ type Segment = {
   spans?: boolean;
 };
 
+/** Distribui N plantões uniformemente ao longo do mês. */
+function distributeDays(year: number, month: number, count: number): number[] {
+  const total = daysInMonth(year, month);
+  const n = Math.max(1, Math.min(count, total));
+  const days: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = Math.round(((i + 0.5) * total) / n);
+    days.push(Math.max(1, Math.min(total, d)));
+  }
+  // remove eventuais duplicatas por arredondamento
+  return Array.from(new Set(days));
+}
+
 function expandSegments(form: Form): Segment[] {
   const out: Segment[] = [];
   const dur = parseInt(form.duration, 10);
-  const total = daysInMonth(form.year, form.month);
-  for (let d = 1; d <= total; d++) {
+  const days = distributeDays(form.year, form.month, form.shifts_count);
+  for (const d of days) {
     const dt = new Date(form.year, form.month - 1, d);
     const wd = dt.getDay();
-    if (!form.weekdays.includes(wd)) continue;
     const dateStr = fmtDate(form.year, form.month, d);
     if (dur === 24) {
       // split into d 07:00-23:59 + d+1 00:00-(start)
