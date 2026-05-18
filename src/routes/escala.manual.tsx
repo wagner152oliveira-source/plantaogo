@@ -170,7 +170,8 @@ function expandSegments(form: Form): Segment[] {
   const out: Segment[] = [];
   const duration = effectiveDuration(form);
   const dur = parseInt(duration, 10);
-  const days = computeDays(form);
+  let days = computeDays(form);
+  if (form.shifts_count && form.shifts_count > 0) days = days.slice(0, form.shifts_count);
   for (const d of days) {
     const dt = new Date(form.year, form.month - 1, d);
     const wd = dt.getDay();
