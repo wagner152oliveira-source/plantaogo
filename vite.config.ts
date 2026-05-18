@@ -11,7 +11,7 @@ export default defineConfig({
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("https://ictccqoifzpryzrmfawh.supabase.co"),
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJIY3RjY3FvaWZ6cHJ5enJtZmF3aCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzc5MTEzMjkzLCJleHAiOjIwOTQ2ODkyOTN9.7MYizRQBGuj2ZbIk_BNgbSPEHfABWVzjiSubXJoaaxQ",
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImljdGNjcW9pZnpwcnl6cm1mYXdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkxMTMyOTMsImV4cCI6MjA5NDY4OTI5M30.7MYizRQBGuj2ZbIk_BNgbSPEHfABWVzjiSubXJoaaxQ",
       ),
     },
   },
