@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export type AppRole = "admin" | "gestor" | "profissional";
@@ -14,37 +15,45 @@ export interface AuthState {
 
 export function useAuth(): AuthState {
   const [session, setSession] = useState<Session | null>(null);
-  const [roles, setRoles] = useState<AppRole[]>([]);
-  const [profile, setProfile] = useState<{ full_name: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
+  const qc = useQueryClient();
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
-      if (!s) {
-        setRoles([]);
-        setProfile(null);
-      }
+      if (!s) qc.removeQueries({ queryKey: ["auth"] });
     });
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setLoading(false);
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [qc]);
 
-  useEffect(() => {
-    if (!session?.user) return;
-    const uid = session.user.id;
-    (async () => {
+  const uid = session?.user?.id;
+
+  const { data } = useQuery({
+    enabled: !!uid,
+    queryKey: ["auth", "me", uid],
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+    queryFn: async () => {
       const [{ data: r }, { data: p }] = await Promise.all([
-        supabase.from("user_roles").select("role").eq("user_id", uid),
-        supabase.from("profiles").select("full_name").eq("id", uid).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", uid!),
+        supabase.from("profiles").select("full_name").eq("id", uid!).maybeSingle(),
       ]);
-      setRoles((r ?? []).map((x) => x.role as AppRole));
-      setProfile(p ?? null);
-    })();
-  }, [session?.user?.id]);
+      return {
+        roles: (r ?? []).map((x) => x.role as AppRole),
+        profile: p ?? null,
+      };
+    },
+  });
 
-  return { session, user: session?.user ?? null, roles, profile, loading };
+  return {
+    session,
+    user: session?.user ?? null,
+    roles: data?.roles ?? [],
+    profile: data?.profile ?? null,
+    loading,
+  };
 }
