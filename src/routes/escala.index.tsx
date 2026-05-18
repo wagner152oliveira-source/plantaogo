@@ -441,7 +441,7 @@ function SchedulePage() {
                 {selectedShift.notes && <Field label="Observações" value={selectedShift.notes} />}
                 {selectedShift.cancel_reason && <Field label="Cancelamento" value={selectedShift.cancel_reason} />}
                 {canWrite && selectedShift.status === "ativo" && (
-                  <Button variant="destructive" className="w-full" onClick={() => onCancel(selectedShift.id)}>
+                  <Button variant="destructive" className="w-full" onClick={() => { setCancelTarget(selectedShift); setCancelReason(""); }}>
                     <X className="h-4 w-4 mr-2" />Cancelar plantão
                   </Button>
                 )}
