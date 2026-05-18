@@ -342,3 +342,56 @@ export const updateShift = createServerFn({ method: "POST" })
     await audit(userId, "update_shift", "shift", data.shiftId, shift.unit_id, { before: shift, after: next });
     return { ok: true };
   });
+
+export const bulkDeleteShifts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    collaboratorIds: z.array(z.string().uuid()).min(1).max(500),
+    unitId: z.string().uuid().optional(),
+    dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    mode: z.enum(["delete", "cancel"]).default("delete"),
+    reason: z.string().trim().min(3).max(500).optional(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const roles = await getRoles(supabase, userId);
+    const isAdmin = roles.includes("admin");
+    const isGestor = roles.includes("gestor");
+    if (!isAdmin && !isGestor) throw new Error("Sem permissão");
+    if (data.mode === "cancel" && !data.reason) throw new Error("Justificativa obrigatória ao cancelar");
+
+    let q = supabaseAdmin.from("shifts").select("id, unit_id, collaborator_id, shift_date")
+      .in("collaborator_id", data.collaboratorIds);
+    if (data.unitId) q = q.eq("unit_id", data.unitId);
+    if (data.dateFrom) q = q.gte("shift_date", data.dateFrom);
+    if (data.dateTo) q = q.lte("shift_date", data.dateTo);
+    const { data: targets, error: selErr } = await q;
+    if (selErr) throw new Error(selErr.message);
+
+    // Gestor: filter to allowed units
+    let allowed = targets ?? [];
+    if (!isAdmin) {
+      const { data: uu } = await supabaseAdmin.from("user_units").select("unit_id").eq("user_id", userId);
+      const allowedSet = new Set((uu ?? []).map((r: any) => r.unit_id));
+      allowed = allowed.filter((s: any) => allowedSet.has(s.unit_id));
+    }
+    if (allowed.length === 0) return { affected: 0 };
+    const ids = allowed.map((s: any) => s.id);
+
+    if (data.mode === "delete") {
+      const { error } = await supabaseAdmin.from("shifts").delete().in("id", ids);
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await supabaseAdmin.from("shifts")
+        .update({ status: "cancelado", cancel_reason: data.reason }).in("id", ids);
+      if (error) throw new Error(error.message);
+    }
+
+    const units = Array.from(new Set(allowed.map((s: any) => s.unit_id)));
+    await audit(userId, data.mode === "delete" ? "bulk_delete_shifts" : "bulk_cancel_shifts",
+      "shifts", null, units.length === 1 ? units[0] : null,
+      { collaboratorIds: data.collaboratorIds, affected: ids.length, dateFrom: data.dateFrom, dateTo: data.dateTo, reason: data.reason });
+
+    return { affected: ids.length };
+  });
