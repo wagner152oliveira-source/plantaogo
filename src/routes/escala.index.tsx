@@ -62,6 +62,7 @@ type Shift = {
     cpf: string;
     category: string | null;
     avatar_url: string | null;
+    user_id: string | null;
   } | null;
   unit: { name: string } | null;
 };
@@ -111,8 +112,13 @@ function isDaytime(start: string) {
   return h >= 6 && h < 18;
 }
 
+function isUserShift(shift: Shift, userId?: string | null) {
+  return Boolean(userId && shift.collaborator?.user_id === userId);
+}
+
 function SchedulePage() {
-  const { roles } = useAuth();
+  const { roles, user } = useAuth();
+  const currentUserId = user?.id;
   const canWrite = roles.includes("admin") || roles.includes("gestor");
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [loading, setLoading] = useState(true);
@@ -156,7 +162,7 @@ function SchedulePage() {
     const { data } = await supabase
       .from("shifts" as any)
       .select(
-        "id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url), unit:units(name)",
+        "id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url, user_id), unit:units(name)",
       )
       .gte("shift_date", monthStart)
       .lt("shift_date", nextMonth)
@@ -562,6 +568,9 @@ function SchedulePage() {
                       const iso = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
                       const dayShifts = byDate.get(iso) ?? [];
                       const isToday = c.date.toDateString() === today.toDateString();
+                      const hasCurrentUserShift = dayShifts.some((s) =>
+                        isUserShift(s, currentUserId),
+                      );
                       const max = 2;
                       const diurnos = dayShifts.filter((s) => isDaytime(s.start_time));
                       const noturnos = dayShifts.filter((s) => !isDaytime(s.start_time));
@@ -570,16 +579,25 @@ function SchedulePage() {
                           key={c.key}
                           className={cn(
                             "bg-background min-h-[140px] p-1.5 flex flex-col gap-1",
+                            hasCurrentUserShift && "bg-primary/5 ring-2 ring-primary/50 ring-inset",
                             isToday && "ring-2 ring-primary ring-inset",
                           )}
                         >
                           <div className="flex items-center justify-between">
-                            <span className={cn("text-xs font-medium", isToday && "text-primary")}>
+                            <span
+                              className={cn(
+                                "text-xs font-medium",
+                                (isToday || hasCurrentUserShift) && "text-primary",
+                              )}
+                            >
                               {c.date.getDate()}
                             </span>
                             {dayShifts.length > 0 && (
-                              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                                {dayShifts.length}
+                              <Badge
+                                variant={hasCurrentUserShift ? "default" : "secondary"}
+                                className="h-4 px-1.5 text-[10px]"
+                              >
+                                {hasCurrentUserShift ? "Meu" : dayShifts.length}
                               </Badge>
                             )}
                           </div>
@@ -589,6 +607,7 @@ function SchedulePage() {
                             tone="warning"
                             shifts={diurnos}
                             max={max}
+                            currentUserId={currentUserId}
                             onPick={(s) => setSelectedShift(s)}
                             onMore={() => setExpandedDay(iso)}
                           />
@@ -598,6 +617,7 @@ function SchedulePage() {
                             tone="info"
                             shifts={noturnos}
                             max={max}
+                            currentUserId={currentUserId}
                             onPick={(s) => setSelectedShift(s)}
                             onMore={() => setExpandedDay(iso)}
                           />
@@ -613,19 +633,33 @@ function SchedulePage() {
                     .map((c) => {
                       const dayShifts = byDate.get(c.key) ?? [];
                       const isToday = c.date!.toDateString() === today.toDateString();
+                      const hasCurrentUserShift = dayShifts.some((s) =>
+                        isUserShift(s, currentUserId),
+                      );
                       const diurnos = dayShifts.filter((s) => isDaytime(s.start_time));
                       const noturnos = dayShifts.filter((s) => !isDaytime(s.start_time));
                       return (
                         <div
                           key={c.key}
-                          className={cn("border rounded-md p-3", isToday && "border-primary")}
+                          className={cn(
+                            "border rounded-md p-3",
+                            isToday && "border-primary",
+                            hasCurrentUserShift && "border-primary bg-primary/5 shadow-sm",
+                          )}
                         >
                           <div className="flex items-center justify-between mb-2">
-                            <div className="font-medium text-sm">
+                            <div
+                              className={cn(
+                                "font-medium text-sm",
+                                hasCurrentUserShift && "text-primary",
+                              )}
+                            >
                               {c.date!.getDate()} {MONTHS[month].slice(0, 3)} ·{" "}
                               {WEEKDAYS[c.date!.getDay()]}
                             </div>
-                            <Badge variant="secondary">{dayShifts.length}</Badge>
+                            <Badge variant={hasCurrentUserShift ? "default" : "secondary"}>
+                              {hasCurrentUserShift ? "Meu plantão" : dayShifts.length}
+                            </Badge>
                           </div>
                           {diurnos.length > 0 && (
                             <div className="mb-2">
@@ -639,6 +673,7 @@ function SchedulePage() {
                                     shift={s}
                                     onClick={() => setSelectedShift(s)}
                                     expanded
+                                    currentUserId={currentUserId}
                                   />
                                 ))}
                               </div>
@@ -656,6 +691,7 @@ function SchedulePage() {
                                     shift={s}
                                     onClick={() => setSelectedShift(s)}
                                     expanded
+                                    currentUserId={currentUserId}
                                   />
                                 ))}
                               </div>
@@ -695,7 +731,10 @@ function SchedulePage() {
                     {filtered.map((s) => (
                       <tr
                         key={s.id}
-                        className="border-b last:border-b-0 hover:bg-muted/30 cursor-pointer"
+                        className={cn(
+                          "border-b last:border-b-0 hover:bg-muted/30 cursor-pointer",
+                          isUserShift(s, currentUserId) && "bg-primary/5 hover:bg-primary/10",
+                        )}
                         onClick={() => setSelectedShift(s)}
                       >
                         <td className="py-2 pr-4 whitespace-nowrap">{s.shift_date}</td>
@@ -711,7 +750,14 @@ function SchedulePage() {
                               </AvatarFallback>
                             </Avatar>
                             <div>
-                              {s.collaborator?.full_name ?? "—"}
+                              <div className="flex items-center gap-2">
+                                <span>{s.collaborator?.full_name ?? "—"}</span>
+                                {isUserShift(s, currentUserId) && (
+                                  <Badge variant="default" className="h-5 px-1.5 text-[10px]">
+                                    Meu plantão
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="text-xs text-muted-foreground">
                                 {s.collaborator?.category}
                               </div>
@@ -763,6 +809,7 @@ function SchedulePage() {
                   key={s.id}
                   shift={s}
                   expanded
+                  currentUserId={currentUserId}
                   onClick={() => {
                     setSelectedShift(s);
                     setExpandedDay(null);
@@ -969,21 +1016,25 @@ function ShiftChip({
   shift,
   onClick,
   expanded,
+  currentUserId,
 }: {
   shift: Shift;
   onClick: () => void;
   expanded?: boolean;
+  currentUserId?: string | null;
 }) {
   const h = durationHours(shift.start_time, shift.end_time);
   const first = shift.collaborator?.full_name?.split(/\s+/)[0] ?? "—";
+  const highlighted = isUserShift(shift, currentUserId);
   const content = (
     <button
       onClick={onClick}
       className={cn(
         "w-full flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-muted/60 text-left border",
+        highlighted && "border-primary bg-primary/10 text-primary hover:bg-primary/15",
         shift.status === "cancelado"
           ? "opacity-60 line-through border-dashed"
-          : "border-transparent",
+          : !highlighted && "border-transparent",
       )}
     >
       <Avatar className="h-5 w-5 shrink-0">
@@ -995,6 +1046,11 @@ function ShiftChip({
       <span className="truncate text-[11px] flex-1">
         {expanded ? shift.collaborator?.full_name : first}
       </span>
+      {highlighted && expanded && (
+        <Badge variant="default" className="h-4 px-1 text-[9px]">
+          Meu
+        </Badge>
+      )}
       <span className={cn("text-[9px] px-1 rounded border shrink-0", durationBadgeClass(h))}>
         {h}h
       </span>
@@ -1009,6 +1065,7 @@ function ShiftChip({
       <TooltipTrigger asChild>{content}</TooltipTrigger>
       <TooltipContent side="top" className="text-xs">
         <div className="font-medium">{shift.collaborator?.full_name}</div>
+        {highlighted && <div className="text-primary font-medium">Meu plantão</div>}
         <div>
           {shift.start_time.slice(0, 5)} – {shift.end_time.slice(0, 5)} · {h}h
         </div>
@@ -1026,6 +1083,7 @@ function ShiftGroup({
   tone,
   shifts,
   max,
+  currentUserId,
   onPick,
   onMore,
 }: {
@@ -1034,6 +1092,7 @@ function ShiftGroup({
   tone: "warning" | "info";
   shifts: Shift[];
   max: number;
+  currentUserId?: string | null;
   onPick: (s: Shift) => void;
   onMore: () => void;
 }) {
@@ -1052,7 +1111,7 @@ function ShiftGroup({
       </div>
       <div className="flex flex-col gap-0.5 mt-0.5">
         {shifts.slice(0, max).map((s) => (
-          <ShiftChip key={s.id} shift={s} onClick={() => onPick(s)} />
+          <ShiftChip key={s.id} shift={s} currentUserId={currentUserId} onClick={() => onPick(s)} />
         ))}
         {shifts.length > max && (
           <button onClick={onMore} className="text-[9px] text-primary hover:underline text-left">
