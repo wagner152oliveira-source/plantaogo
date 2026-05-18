@@ -452,6 +452,78 @@ function SchedulePage() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Cancelar plantão (motivo) */}
+        <Dialog open={!!cancelTarget} onOpenChange={o => !o && setCancelTarget(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader><DialogTitle>Cancelar plantão</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {cancelTarget?.collaborator?.full_name} · {cancelTarget?.shift_date} · {cancelTarget?.start_time.slice(0,5)}–{cancelTarget?.end_time.slice(0,5)}
+              </p>
+              <div>
+                <Label>Justificativa</Label>
+                <Textarea value={cancelReason} onChange={e => setCancelReason(e.target.value)} rows={3} placeholder="Motivo do cancelamento" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCancelTarget(null)}>Voltar</Button>
+              <Button variant="destructive" onClick={confirmCancel} disabled={cancelling}>
+                {cancelling ? "Cancelando…" : "Confirmar cancelamento"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Exclusão em massa por colaborador */}
+        <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>Excluir plantões em massa</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Atua sobre os plantões do mês atual ({MONTHS[month]} {year}){fUnit !== "all" ? " na unidade filtrada" : ""}. Selecione um ou mais colaboradores.
+              </p>
+              <div>
+                <Label>Modo</Label>
+                <Select value={bulkMode} onValueChange={v => setBulkMode(v as any)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="delete">Excluir permanentemente</SelectItem>
+                    <SelectItem value="cancel">Cancelar (manter histórico)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Colaboradores ({bulkCollabs.length} selecionados)</Label>
+                <div className="border rounded-md max-h-56 overflow-y-auto p-2 space-y-1">
+                  {Array.from(new Map(shifts.filter(s => s.collaborator).map(s => [s.collaborator_id, s.collaborator!.full_name])).entries())
+                    .sort((a,b) => a[1].localeCompare(b[1]))
+                    .map(([id, name]) => (
+                      <label key={id} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-muted/40 rounded px-1 py-0.5">
+                        <input type="checkbox" checked={bulkCollabs.includes(id)}
+                          onChange={e => setBulkCollabs(prev => e.target.checked ? [...prev, id] : prev.filter(x => x !== id))} />
+                        <Avatar className="h-6 w-6"><AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback></Avatar>
+                        {name}
+                      </label>
+                    ))}
+                  {shifts.length === 0 && <p className="text-xs text-muted-foreground p-2">Nenhum plantão no mês.</p>}
+                </div>
+              </div>
+              {bulkMode === "cancel" && (
+                <div>
+                  <Label>Justificativa</Label>
+                  <Textarea value={bulkReason} onChange={e => setBulkReason(e.target.value)} rows={2} />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setBulkOpen(false)}>Voltar</Button>
+              <Button variant="destructive" onClick={runBulk} disabled={bulkBusy}>
+                {bulkBusy ? "Processando…" : (bulkMode === "delete" ? "Excluir" : "Cancelar plantões")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );
