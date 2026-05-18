@@ -14,6 +14,7 @@ import { Route as TrocasRouteImport } from './routes/trocas'
 import { Route as SolicitarAcessoRouteImport } from './routes/solicitar-acesso'
 import { Route as SolicitacoesRouteImport } from './routes/solicitacoes'
 import { Route as ProfissionaisRouteImport } from './routes/profissionais'
+import { Route as PrescricoesProtocolosRouteImport } from './routes/prescricoes-protocolos'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as EscalaRouteImport } from './routes/escala'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
@@ -46,6 +47,11 @@ const SolicitacoesRoute = SolicitacoesRouteImport.update({
 const ProfissionaisRoute = ProfissionaisRouteImport.update({
   id: '/profissionais',
   path: '/profissionais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrescricoesProtocolosRoute = PrescricoesProtocolosRouteImport.update({
+  id: '/prescricoes-protocolos',
+  path: '/prescricoes-protocolos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/auditoria': typeof AuditoriaRoute
   '/escala': typeof EscalaRouteWithChildren
   '/login': typeof LoginRoute
+  '/prescricoes-protocolos': typeof PrescricoesProtocolosRoute
   '/profissionais': typeof ProfissionaisRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/auditoria': typeof AuditoriaRoute
   '/login': typeof LoginRoute
+  '/prescricoes-protocolos': typeof PrescricoesProtocolosRoute
   '/profissionais': typeof ProfissionaisRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/auditoria': typeof AuditoriaRoute
   '/escala': typeof EscalaRouteWithChildren
   '/login': typeof LoginRoute
+  '/prescricoes-protocolos': typeof PrescricoesProtocolosRoute
   '/profissionais': typeof ProfissionaisRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/escala'
     | '/login'
+    | '/prescricoes-protocolos'
     | '/profissionais'
     | '/solicitacoes'
     | '/solicitar-acesso'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auditoria'
     | '/login'
+    | '/prescricoes-protocolos'
     | '/profissionais'
     | '/solicitacoes'
     | '/solicitar-acesso'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/auditoria'
     | '/escala'
     | '/login'
+    | '/prescricoes-protocolos'
     | '/profissionais'
     | '/solicitacoes'
     | '/solicitar-acesso'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   AuditoriaRoute: typeof AuditoriaRoute
   EscalaRoute: typeof EscalaRouteWithChildren
   LoginRoute: typeof LoginRoute
+  PrescricoesProtocolosRoute: typeof PrescricoesProtocolosRoute
   ProfissionaisRoute: typeof ProfissionaisRoute
   SolicitacoesRoute: typeof SolicitacoesRoute
   SolicitarAcessoRoute: typeof SolicitarAcessoRoute
@@ -229,6 +242,13 @@ declare module '@tanstack/react-router' {
       path: '/profissionais'
       fullPath: '/profissionais'
       preLoaderRoute: typeof ProfissionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prescricoes-protocolos': {
+      id: '/prescricoes-protocolos'
+      path: '/prescricoes-protocolos'
+      fullPath: '/prescricoes-protocolos'
+      preLoaderRoute: typeof PrescricoesProtocolosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -311,6 +331,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuditoriaRoute: AuditoriaRoute,
   EscalaRoute: EscalaRouteWithChildren,
   LoginRoute: LoginRoute,
+  PrescricoesProtocolosRoute: PrescricoesProtocolosRoute,
   ProfissionaisRoute: ProfissionaisRoute,
   SolicitacoesRoute: SolicitacoesRoute,
   SolicitarAcessoRoute: SolicitarAcessoRoute,

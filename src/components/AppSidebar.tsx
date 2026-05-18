@@ -15,6 +15,7 @@ import {
   Upload,
   Plus,
   Eye,
+  BookOpen,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ const baseItems: Item[] = [
       { label: "Cadastrar Manual", to: "/escala/manual", icon: Plus, roles: ["admin", "gestor"] },
     ],
   },
+  { label: "Prescrições e Protocolos", to: "/prescricoes-protocolos", icon: BookOpen, roles: null },
   { label: "Trocas", to: "/trocas", icon: ArrowLeftRight, roles: null },
   { label: "Profissionais", to: "/profissionais", icon: Users, roles: ["admin", "gestor"] },
   { label: "Unidades", to: "/unidades", icon: Building2, roles: ["admin"] },

@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   CalendarDays,
   ArrowLeftRight,
+  BookOpen,
   Bell,
   User as UserIcon,
 } from "lucide-react";
@@ -15,6 +16,12 @@ const items = [
     to: "/escala",
     icon: CalendarDays,
     match: (p: string) => p.startsWith("/escala"),
+  },
+  {
+    label: "Protocolos",
+    to: "/prescricoes-protocolos",
+    icon: BookOpen,
+    match: (p: string) => p.startsWith("/prescricoes-protocolos"),
   },
   {
     label: "Trocas",
