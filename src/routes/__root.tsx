@@ -145,18 +145,40 @@ function AppShell() {
     <div className="flex h-screen w-full overflow-hidden">
       <AppSidebar roles={roles} />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-16 border-b bg-card flex items-center justify-between px-6 shrink-0">
-          <div>
-            <h2 className="text-sm font-medium text-muted-foreground">Bem-vindo(a),</h2>
-            <p className="text-sm font-semibold text-foreground">
-              {profile?.full_name || session.user.email}
-            </p>
+        <header className="h-16 border-b bg-card flex items-center justify-between px-3 sm:px-6 shrink-0 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+              <SheetTrigger asChild>
+                <button
+                  className="md:hidden p-2 -ml-1 rounded-lg hover:bg-accent transition-colors text-foreground"
+                  aria-label="Abrir menu"
+                >
+                  <Menu className="h-6 w-6" />
+                </button>
+              </SheetTrigger>
+              <SheetContent side="left" className="p-0 w-72 max-w-[85vw]">
+                <VisuallyHidden>
+                  <SheetTitle>Menu de navegação</SheetTitle>
+                </VisuallyHidden>
+                <AppSidebar roles={roles} mode="drawer" onNavigate={() => setMobileNavOpen(false)} />
+              </SheetContent>
+            </Sheet>
+            <Link to="/" className="md:hidden flex items-center gap-2 min-w-0" aria-label="PlantãoGo">
+              <Stethoscope className="h-6 w-6 text-primary shrink-0" />
+              <span className="font-bold text-base text-foreground truncate">PlantãoGo</span>
+            </Link>
+            <div className="hidden md:block min-w-0">
+              <h2 className="text-sm font-medium text-muted-foreground">Bem-vindo(a),</h2>
+              <p className="text-sm font-semibold text-foreground truncate">
+                {profile?.full_name || session.user.email}
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <button className="relative p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Notificações">
               <Bell className="h-5 w-5 text-muted-foreground" />
             </button>
-            <div className="h-9 w-9 rounded-full bg-primary flex items-center justify-center">
+            <div className="hidden sm:flex h-9 w-9 rounded-full bg-primary items-center justify-center">
               <UserIcon className="h-4 w-4 text-primary-foreground" />
             </div>
             <button
@@ -169,11 +191,13 @@ function AppShell() {
             </button>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-20 md:pb-6">
           <Outlet />
         </main>
       </div>
+      <MobileBottomNav />
       <Toaster richColors position="top-right" />
     </div>
   );
 }
+
