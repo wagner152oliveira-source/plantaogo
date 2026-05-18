@@ -14,16 +14,142 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      access_requests: {
+        Row: {
+          category: Database["public"]["Enums"]["user_category"] | null
+          council: string | null
+          cpf: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          phone: string | null
+          reason: string | null
+          requested_role: Database["public"]["Enums"]["app_role"]
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          specialty: string | null
+          status: Database["public"]["Enums"]["request_status"]
+        }
+        Insert: {
+          category?: Database["public"]["Enums"]["user_category"] | null
+          council?: string | null
+          cpf?: string | null
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          phone?: string | null
+          reason?: string | null
+          requested_role?: Database["public"]["Enums"]["app_role"]
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          specialty?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["user_category"] | null
+          council?: string | null
+          cpf?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+          reason?: string | null
+          requested_role?: Database["public"]["Enums"]["app_role"]
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          specialty?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          category: Database["public"]["Enums"]["user_category"] | null
+          council: string | null
+          cpf: string | null
+          created_at: string
+          full_name: string
+          id: string
+          phone: string | null
+          specialty: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          category?: Database["public"]["Enums"]["user_category"] | null
+          council?: string | null
+          cpf?: string | null
+          created_at?: string
+          full_name: string
+          id: string
+          phone?: string | null
+          specialty?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: Database["public"]["Enums"]["user_category"] | null
+          council?: string | null
+          cpf?: string | null
+          created_at?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+          specialty?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "gestor" | "profissional"
+      request_status: "pendente" | "aprovada" | "recusada"
+      user_category:
+        | "medico"
+        | "enfermeiro"
+        | "tecnico_enfermagem"
+        | "fisioterapeuta"
+        | "outro"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +276,16 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "gestor", "profissional"],
+      request_status: ["pendente", "aprovada", "recusada"],
+      user_category: [
+        "medico",
+        "enfermeiro",
+        "tecnico_enfermagem",
+        "fisioterapeuta",
+        "outro",
+      ],
+    },
   },
 } as const
