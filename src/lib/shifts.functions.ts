@@ -207,6 +207,17 @@ export const commitShifts = createServerFn({ method: "POST" })
     const perm = await canWriteUnit(supabase, userId, data.unitId);
     if (!perm.ok) throw new Error("Sem permissão para esta unidade");
 
+    // Validate sectors against unit's active sectors
+    const { data: sectorRows } = await supabaseAdmin.from("unit_sectors")
+      .select("name, active").eq("unit_id", data.unitId);
+    const activeSectors = new Set((sectorRows ?? []).filter((s: any) => s.active).map((s: any) => s.name.toLowerCase()));
+    const invalidSectors = Array.from(new Set(
+      data.rows.map((r) => r.sector.trim()).filter((s) => !activeSectors.has(s.toLowerCase())),
+    ));
+    if (invalidSectors.length) {
+      throw new Error(`Setor(es) inexistente(s) ou inativo(s) na unidade: ${invalidSectors.join(", ")}`);
+    }
+
     let importId: string | null = null;
     if (data.source === "planilha") {
       const { data: imp } = await supabaseAdmin.from("shift_imports").insert({
