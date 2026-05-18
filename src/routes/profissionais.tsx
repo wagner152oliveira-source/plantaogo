@@ -1,10 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useEffect, useState } from "react";
-import { Search, Users as UsersIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useCallback, useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Search, Users as UsersIcon, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORY_LABELS } from "@/lib/mock-data";
+import { useAuth } from "@/hooks/use-auth";
+import { setUserRole, setUserUnits, updateUserProfile } from "@/lib/access-requests.functions";
 
 export const Route = createFileRoute("/profissionais")({
   component: UsersPage,
@@ -12,52 +22,96 @@ export const Route = createFileRoute("/profissionais")({
 });
 
 interface Row {
-  id: string;
-  full_name: string;
-  category: string | null;
-  specialty: string | null;
-  council: string | null;
-  phone: string | null;
-  status: string;
+  id: string; full_name: string; category: string | null; council: string | null;
+  phone: string | null; status: string;
 }
+interface RowExtra extends Row { role: string; unitIds: string[]; }
+type Unit = { id: string; name: string };
 
 function UsersPage() {
+  const { roles } = useAuth();
+  const isAdmin = roles.includes("admin");
   const [search, setSearch] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<RowExtra[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<RowExtra | null>(null);
+  const [form, setForm] = useState({ full_name: "", phone: "", category: "" as string, council: "", status: "ativo", role: "profissional", unitIds: [] as string[] });
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("id, full_name, category, specialty, council, phone, status")
-        .order("full_name");
-      setRows(data ?? []);
-      setLoading(false);
-    })();
+  const updateFn = useServerFn(updateUserProfile);
+  const roleFn = useServerFn(setUserRole);
+  const unitsFn = useServerFn(setUserUnits);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [{ data: profiles }, { data: ur }, { data: uu }, { data: us }] = await Promise.all([
+      supabase.from("profiles").select("id, full_name, category, council, phone, status").order("full_name"),
+      supabase.from("user_roles").select("user_id, role"),
+      supabase.from("user_units").select("user_id, unit_id"),
+      supabase.from("units").select("id, name").order("name"),
+    ]);
+    const roleMap = new Map<string, string>();
+    (ur ?? []).forEach((r: any) => roleMap.set(r.user_id, r.role));
+    const unitMap = new Map<string, string[]>();
+    (uu ?? []).forEach((u: any) => {
+      const arr = unitMap.get(u.user_id) ?? [];
+      arr.push(u.unit_id); unitMap.set(u.user_id, arr);
+    });
+    setRows(((profiles as Row[] | null) ?? []).map((p) => ({
+      ...p, role: roleMap.get(p.id) ?? "profissional", unitIds: unitMap.get(p.id) ?? [],
+    })));
+    setUnits((us as Unit[] | null) ?? []);
+    setLoading(false);
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const filtered = rows.filter(
-    (u) =>
-      u.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      (u.specialty ?? "").toLowerCase().includes(search.toLowerCase())
+  function openEdit(u: RowExtra) {
+    setEditing(u);
+    setForm({
+      full_name: u.full_name, phone: u.phone ?? "", category: u.category ?? "",
+      council: u.council ?? "", status: u.status, role: u.role, unitIds: [...u.unitIds],
+    });
+  }
+
+  async function save() {
+    if (!editing) return;
+    try {
+      await updateFn({ data: {
+        userId: editing.id, full_name: form.full_name, phone: form.phone,
+        category: (form.category || undefined) as any, council: form.council,
+        status: form.status as "ativo" | "inativo",
+      }});
+      if (form.role !== editing.role) await roleFn({ data: { userId: editing.id, role: form.role as any } });
+      await unitsFn({ data: { userId: editing.id, unitIds: form.unitIds } });
+      toast.success("Usuário atualizado");
+      setEditing(null);
+      await load();
+    } catch (e) { toast.error((e as Error).message); }
+  }
+
+  function toggleUnit(id: string) {
+    setForm((s) => s.unitIds.includes(id)
+      ? { ...s, unitIds: s.unitIds.filter((x) => x !== id) }
+      : { ...s, unitIds: [...s.unitIds, id] });
+  }
+
+  const filtered = rows.filter((u) =>
+    u.full_name.toLowerCase().includes(search.toLowerCase()) ||
+    (u.council ?? "").toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Profissionais</h1>
-        <p className="text-muted-foreground text-sm mt-1">Cadastro de profissionais de saúde</p>
+        <p className="text-muted-foreground text-sm mt-1">Gerencie usuários, perfis e vínculos</p>
       </div>
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por nome ou especialidade..."
-          className="w-full h-10 pl-10 pr-4 rounded-lg border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-        />
+        <input value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar por nome ou conselho..."
+          className="w-full h-10 pl-10 pr-4 rounded-lg border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring" />
       </div>
 
       <Card>
@@ -75,26 +129,32 @@ function UsersPage() {
                 <thead>
                   <tr className="border-b bg-muted/30">
                     <th className="text-left p-3 font-medium text-muted-foreground">Nome</th>
+                    <th className="text-left p-3 font-medium text-muted-foreground">Perfil</th>
                     <th className="text-left p-3 font-medium text-muted-foreground">Categoria</th>
-                    <th className="text-left p-3 font-medium text-muted-foreground hidden md:table-cell">Especialidade</th>
-                    <th className="text-left p-3 font-medium text-muted-foreground hidden lg:table-cell">Conselho</th>
-                    <th className="text-left p-3 font-medium text-muted-foreground hidden lg:table-cell">Telefone</th>
+                    <th className="text-left p-3 font-medium text-muted-foreground hidden lg:table-cell">Unidades</th>
                     <th className="text-left p-3 font-medium text-muted-foreground">Status</th>
+                    {isAdmin && <th className="p-3"></th>}
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((u) => (
                     <tr key={u.id} className="border-b last:border-0 hover:bg-muted/20">
                       <td className="p-3 font-medium">{u.full_name}</td>
-                      <td className="p-3 text-muted-foreground">{u.category ? CATEGORY_LABELS[u.category] ?? u.category : "—"}</td>
-                      <td className="p-3 text-muted-foreground hidden md:table-cell">{u.specialty || "—"}</td>
-                      <td className="p-3 text-muted-foreground hidden lg:table-cell">{u.council || "—"}</td>
-                      <td className="p-3 text-muted-foreground hidden lg:table-cell">{u.phone || "—"}</td>
-                      <td className="p-3">
-                        <Badge variant={u.status === "ativo" ? "success" : "secondary"}>
-                          {u.status === "ativo" ? "Ativo" : "Inativo"}
-                        </Badge>
+                      <td className="p-3 text-muted-foreground">
+                        {u.role === "admin" ? "Super Admin" : u.role === "gestor" ? "Adm. Unidade" : "Profissional"}
                       </td>
+                      <td className="p-3 text-muted-foreground">{u.category ? CATEGORY_LABELS[u.category] ?? u.category : "—"}</td>
+                      <td className="p-3 text-muted-foreground hidden lg:table-cell">
+                        {u.unitIds.length === 0 ? "—" : u.unitIds.map((id) => units.find((x) => x.id === id)?.name).filter(Boolean).join(", ")}
+                      </td>
+                      <td className="p-3">
+                        <Badge variant={u.status === "ativo" ? "success" : "secondary"}>{u.status === "ativo" ? "Ativo" : "Inativo"}</Badge>
+                      </td>
+                      {isAdmin && (
+                        <td className="p-3">
+                          <Button size="sm" variant="ghost" onClick={() => openEdit(u)}><Pencil className="h-3 w-3" /></Button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -103,6 +163,68 @@ function UsersPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Editar usuário</DialogTitle></DialogHeader>
+          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+            <div className="space-y-2"><Label>Nome</Label><Input value={form.full_name} onChange={(e) => setForm((s) => ({ ...s, full_name: e.target.value }))} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2"><Label>Telefone</Label><Input value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} /></div>
+              <div className="space-y-2"><Label>Conselho</Label><Input value={form.council} onChange={(e) => setForm((s) => ({ ...s, council: e.target.value }))} /></div>
+            </div>
+            <div className="space-y-2">
+              <Label>Categoria</Label>
+              <Select value={form.category} onValueChange={(v) => setForm((s) => ({ ...s, category: v }))}>
+                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="medico">Médico(a)</SelectItem>
+                  <SelectItem value="enfermeiro">Enfermeiro(a)</SelectItem>
+                  <SelectItem value="tecnico_enfermagem">Téc. Enfermagem</SelectItem>
+                  <SelectItem value="fisioterapeuta">Fisioterapeuta</SelectItem>
+                  <SelectItem value="outro">Outro</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Perfil de acesso</Label>
+                <Select value={form.role} onValueChange={(v) => setForm((s) => ({ ...s, role: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="profissional">Profissional</SelectItem>
+                    <SelectItem value="gestor">Adm. Unidade</SelectItem>
+                    <SelectItem value="admin">Super Admin</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select value={form.status} onValueChange={(v) => setForm((s) => ({ ...s, status: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ativo">Ativo</SelectItem>
+                    <SelectItem value="inativo">Inativo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Unidades vinculadas</Label>
+              <div className="border rounded-lg p-3 space-y-2 max-h-40 overflow-y-auto">
+                {units.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma unidade cadastrada.</p>}
+                {units.map((u) => (
+                  <label key={u.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox checked={form.unitIds.includes(u.id)} onCheckedChange={() => toggleUnit(u.id)} />
+                    <span>{u.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <Button className="w-full" onClick={save}>Salvar alterações</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
