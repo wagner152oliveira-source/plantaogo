@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Save, Search, Eye, AlertTriangle } from "lucide-react";
+import { Save, Search, Eye, AlertTriangle, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,6 +49,17 @@ const DURATIONS = [
   { value: "24", label: "24 horas" },
 ];
 
+type Profile = "fixed_weekdays" | "12x36" | "24x72" | "even_days" | "odd_days" | "free_dates";
+
+const PROFILES: { value: Profile; label: string; fixedDuration?: "12" | "24" }[] = [
+  { value: "fixed_weekdays", label: "Dias fixos da semana" },
+  { value: "12x36", label: "12x36 (12h plantão, 36h descanso)", fixedDuration: "12" },
+  { value: "24x72", label: "24x72 (24h plantão, 72h descanso)", fixedDuration: "24" },
+  { value: "even_days", label: "Dias pares do mês" },
+  { value: "odd_days", label: "Dias ímpares do mês" },
+  { value: "free_dates", label: "Datas livres (seleção manual)" },
+];
+
 const now = new Date();
 
 type Form = {
@@ -58,7 +69,10 @@ type Form = {
   sector: string;
   month: number;
   year: number;
-  shifts_count: number;
+  start_day: number;
+  profile: Profile;
+  weekdays: number[];
+  free_dates: string[];
   start_time: string;
   duration: "6" | "12" | "24";
   shift_type: string;
@@ -68,7 +82,8 @@ type Form = {
 
 const EMPTY: Form = {
   cpf: "", full_name: "", category: "enfermeiro", sector: "",
-  month: now.getMonth() + 1, year: now.getFullYear(), shifts_count: 10,
+  month: now.getMonth() + 1, year: now.getFullYear(),
+  start_day: 1, profile: "fixed_weekdays", weekdays: [1, 2, 3, 4, 5], free_dates: [],
   start_time: "07:00", duration: "12", shift_type: "diurno", notes: "",
 };
 
@@ -97,29 +112,69 @@ type Segment = {
   spans?: boolean;
 };
 
-/** Distribui N plantões uniformemente ao longo do mês. */
-function distributeDays(year: number, month: number, count: number): number[] {
-  const total = daysInMonth(year, month);
-  const n = Math.max(1, Math.min(count, total));
-  const days: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const d = Math.round(((i + 0.5) * total) / n);
-    days.push(Math.max(1, Math.min(total, d)));
+/** Calcula os dias do mês conforme o perfil de escala. */
+function computeDays(form: Form): number[] {
+  const total = daysInMonth(form.year, form.month);
+  const start = Math.max(1, Math.min(form.start_day || 1, total));
+  switch (form.profile) {
+    case "fixed_weekdays": {
+      const set = new Set(form.weekdays);
+      const out: number[] = [];
+      for (let d = start; d <= total; d++) {
+        const wd = new Date(form.year, form.month - 1, d).getDay();
+        if (set.has(wd)) out.push(d);
+      }
+      return out;
+    }
+    case "12x36": {
+      // 12h plantão + 36h descanso = ciclo de 48h => a cada 2 dias
+      const out: number[] = [];
+      for (let d = start; d <= total; d += 2) out.push(d);
+      return out;
+    }
+    case "24x72": {
+      // 24h plantão + 72h descanso = ciclo de 96h => a cada 4 dias
+      const out: number[] = [];
+      for (let d = start; d <= total; d += 4) out.push(d);
+      return out;
+    }
+    case "even_days": {
+      const out: number[] = [];
+      for (let d = Math.max(start, 2); d <= total; d++) if (d % 2 === 0) out.push(d);
+      return out;
+    }
+    case "odd_days": {
+      const out: number[] = [];
+      for (let d = start; d <= total; d++) if (d % 2 === 1) out.push(d);
+      return out;
+    }
+    case "free_dates": {
+      return form.free_dates
+        .map((s) => {
+          const [y, m, d] = s.split("-").map(Number);
+          return y === form.year && m === form.month ? d : null;
+        })
+        .filter((d): d is number => d !== null)
+        .sort((a, b) => a - b);
+    }
   }
-  // remove eventuais duplicatas por arredondamento
-  return Array.from(new Set(days));
+}
+
+function effectiveDuration(form: Form): "6" | "12" | "24" {
+  const p = PROFILES.find((x) => x.value === form.profile);
+  return (p?.fixedDuration ?? form.duration) as "6" | "12" | "24";
 }
 
 function expandSegments(form: Form): Segment[] {
   const out: Segment[] = [];
-  const dur = parseInt(form.duration, 10);
-  const days = distributeDays(form.year, form.month, form.shifts_count);
+  const duration = effectiveDuration(form);
+  const dur = parseInt(duration, 10);
+  const days = computeDays(form);
   for (const d of days) {
     const dt = new Date(form.year, form.month - 1, d);
     const wd = dt.getDay();
     const dateStr = fmtDate(form.year, form.month, d);
     if (dur === 24) {
-      // split into d 07:00-23:59 + d+1 00:00-(start)
       out.push({ shift_date: dateStr, start_time: form.start_time, end_time: "23:59", weekday: wd, duration: "24h (parte 1)", spans: true });
       const next = new Date(form.year, form.month - 1, d + 1);
       const nextStr = fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
@@ -127,7 +182,6 @@ function expandSegments(form: Form): Segment[] {
     } else {
       const end = addMinutes(form.start_time, dur * 60);
       if (end <= form.start_time) {
-        // crosses midnight (e.g. 12h starting 19:00 -> 07:00 next day)
         out.push({ shift_date: dateStr, start_time: form.start_time, end_time: "23:59", weekday: wd, duration: `${dur}h (parte 1)`, spans: true });
         const next = new Date(form.year, form.month - 1, d + 1);
         const nextStr = fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
@@ -150,6 +204,7 @@ function ManualPage() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [preview, setPreview] = useState<Segment[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [newFreeDate, setNewFreeDate] = useState<string>("");
 
   const findFn = useServerFn(findCollaboratorByCpf);
   const commitFn = useServerFn(commitShifts);
@@ -171,7 +226,6 @@ function ManualPage() {
     })();
   }, [user, roles]);
 
-  // Carrega setores ativos quando a unidade muda
   useEffect(() => {
     if (!unitId) { setSectors([]); return; }
     setSectorsLoading(true);
@@ -181,6 +235,11 @@ function ManualPage() {
       .catch((e: any) => toast.error(e.message))
       .finally(() => setSectorsLoading(false));
   }, [unitId, listSectorsFn]);
+
+  const profileMeta = useMemo(() => PROFILES.find((p) => p.value === form.profile)!, [form.profile]);
+  const durationLocked = !!profileMeta.fixedDuration;
+  const showWeekdays = form.profile === "fixed_weekdays";
+  const showFreeDates = form.profile === "free_dates";
 
   const onLookup = async () => {
     const cpf = form.cpf.replace(/\D/g, "");
@@ -206,11 +265,15 @@ function ManualPage() {
     if (!CATEGORIES.find((c) => c.value === form.category)) errs.push("Categoria inválida");
     if (!form.sector.trim()) errs.push("Setor obrigatório");
     if (!form.month || !form.year) errs.push("Mês/ano obrigatórios");
-    if (!form.shifts_count || form.shifts_count < 1) errs.push("Informe a quantidade de plantões");
-    if (form.shifts_count > daysInMonth(form.year, form.month)) errs.push("Quantidade maior que dias do mês");
+    const maxDay = daysInMonth(form.year, form.month);
+    if (!form.start_day || form.start_day < 1 || form.start_day > maxDay) errs.push("Dia de início inválido");
+    if (!form.profile) errs.push("Perfil de escala obrigatório");
     if (!/^\d{2}:\d{2}$/.test(form.start_time)) errs.push("Hora de início inválida");
-    if (!["6", "12", "24"].includes(form.duration)) errs.push("Duração obrigatória");
+    const dur = effectiveDuration(form);
+    if (!["6", "12", "24"].includes(dur)) errs.push("Duração obrigatória");
     if (!form.shift_type.trim()) errs.push("Tipo de plantão obrigatório");
+    if (form.profile === "fixed_weekdays" && form.weekdays.length === 0) errs.push("Selecione ao menos um dia da semana");
+    if (form.profile === "free_dates" && form.free_dates.length === 0) errs.push("Selecione ao menos uma data");
     return errs;
   };
 
@@ -218,7 +281,7 @@ function ManualPage() {
     const errs = validateForm();
     if (errs.length) { toast.error(errs.join(" • ")); setPreview(null); return; }
     const segs = expandSegments(form);
-    if (!segs.length) { toast.warning("Nenhuma data gerada para esse mês e dias da semana"); setPreview([]); return; }
+    if (!segs.length) { toast.warning("Nenhuma data gerada para esse mês e perfil"); setPreview([]); return; }
     setPreview(segs);
   };
 
@@ -239,7 +302,7 @@ function ManualPage() {
         start_time: s.start_time,
         end_time: s.end_time,
         shift_type: form.shift_type.trim(),
-        notes: form.notes || null,
+        notes: [form.notes, `Perfil: ${profileMeta.label}`].filter(Boolean).join(" — "),
       }));
       const res = await commitFn({ data: { unitId, source: "manual", rows: rows as any } });
       const parts = [`${res.created} plantões criados`];
@@ -258,13 +321,34 @@ function ManualPage() {
     return [y - 1, y, y + 1, y + 2];
   }, []);
 
+  const toggleWeekday = (v: number) => {
+    setForm((f) => ({
+      ...f,
+      weekdays: f.weekdays.includes(v) ? f.weekdays.filter((x) => x !== v) : [...f.weekdays, v].sort(),
+    }));
+  };
+
+  const addFreeDate = () => {
+    if (!newFreeDate) return;
+    const [y, m] = newFreeDate.split("-").map(Number);
+    if (y !== form.year || m !== form.month) {
+      return toast.error("A data deve estar no mês/ano selecionado");
+    }
+    setForm((f) => f.free_dates.includes(newFreeDate) ? f : { ...f, free_dates: [...f.free_dates, newFreeDate].sort() });
+    setNewFreeDate("");
+  };
+
+  const removeFreeDate = (d: string) => {
+    setForm((f) => ({ ...f, free_dates: f.free_dates.filter((x) => x !== d) }));
+  };
+
   if (!canWrite) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Sem permissão.</CardContent></Card>;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Cadastrar Plantão Manual</h1>
-        <p className="text-muted-foreground text-sm mt-1">Cadastro mensal por dias fixos da semana.</p>
+        <p className="text-muted-foreground text-sm mt-1">Cadastro de escala mensal por perfil de jornada.</p>
       </div>
 
       <Card>
@@ -339,38 +423,91 @@ function ManualPage() {
               </Select>
             </div>
             <div>
-              <Label>Hora de início *</Label>
-              <Input type="time" className="mt-1" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} />
-            </div>
-            <div>
-              <Label>Duração *</Label>
-              <Select value={form.duration} onValueChange={(v) => setForm((f) => ({ ...f, duration: v as Form["duration"] }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>{DURATIONS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground mt-1">
-                Término: <strong>{form.duration === "24" ? form.start_time : addMinutes(form.start_time, parseInt(form.duration, 10) * 60)}</strong>
-                {form.duration === "24" && " (dia seguinte)"}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div>
-              <Label>Quantidade de plantões no mês *</Label>
+              <Label>Dia de início *</Label>
               <Input
                 type="number"
                 min={1}
                 max={daysInMonth(form.year, form.month)}
                 className="mt-1"
-                value={form.shifts_count}
-                onChange={(e) => setForm((f) => ({ ...f, shifts_count: Math.max(1, parseInt(e.target.value || "0", 10) || 0) }))}
+                value={form.start_day}
+                onChange={(e) => setForm((f) => ({ ...f, start_day: Math.max(1, parseInt(e.target.value || "1", 10) || 1) }))}
               />
+              <p className="text-xs text-muted-foreground mt-1">Primeira data considerada para geração automática.</p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <Label>Perfil de escala *</Label>
+              <Select value={form.profile} onValueChange={(v) => setForm((f) => ({ ...f, profile: v as Profile }))}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>{PROFILES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Hora de início *</Label>
+              <Input type="time" className="mt-1" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} />
+            </div>
+            <div>
+              <Label>Duração *{durationLocked && <span className="text-xs text-muted-foreground ml-1">(definida pelo perfil)</span>}</Label>
+              <Select
+                value={effectiveDuration(form)}
+                onValueChange={(v) => setForm((f) => ({ ...f, duration: v as Form["duration"] }))}
+                disabled={durationLocked}
+              >
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>{DURATIONS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground mt-1">
-                Distribuídos uniformemente em {daysInMonth(form.year, form.month)} dias do mês.
+                Término: <strong>{effectiveDuration(form) === "24" ? form.start_time : addMinutes(form.start_time, parseInt(effectiveDuration(form), 10) * 60)}</strong>
+                {effectiveDuration(form) === "24" && " (dia seguinte)"}
               </p>
             </div>
           </div>
+
+          {showWeekdays && (
+            <div>
+              <Label>Dias da semana *</Label>
+              <div className="flex flex-wrap gap-3 mt-2">
+                {WEEKDAYS.map((w) => (
+                  <label key={w.value} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox
+                      checked={form.weekdays.includes(w.value)}
+                      onCheckedChange={() => toggleWeekday(w.value)}
+                    />
+                    {w.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {showFreeDates && (
+            <div>
+              <Label>Datas selecionadas *</Label>
+              <div className="flex gap-2 mt-1">
+                <Input
+                  type="date"
+                  value={newFreeDate}
+                  min={fmtDate(form.year, form.month, 1)}
+                  max={fmtDate(form.year, form.month, daysInMonth(form.year, form.month))}
+                  onChange={(e) => setNewFreeDate(e.target.value)}
+                  className="max-w-xs"
+                />
+                <Button type="button" variant="outline" onClick={addFreeDate}>Adicionar data</Button>
+              </div>
+              {form.free_dates.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {form.free_dates.map((d) => (
+                    <Badge key={d} variant="secondary" className="gap-1">
+                      {d.split("-").reverse().join("/")}
+                      <button type="button" onClick={() => removeFreeDate(d)} className="ml-1">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <Label>Observações</Label>
@@ -388,7 +525,7 @@ function ManualPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              Prévia — {preview.length} plantão(ões)
+              Prévia — {preview.length} plantão(ões) • {profileMeta.label}
               {preview.some((s) => s.spans) && <Badge variant="secondary" className="gap-1"><AlertTriangle className="h-3 w-3" /> turnos que cruzam a meia-noite são divididos</Badge>}
             </CardTitle>
           </CardHeader>
@@ -405,7 +542,9 @@ function ManualPage() {
                       <th className="p-2">Início</th>
                       <th className="p-2">Término</th>
                       <th className="p-2">Duração</th>
+                      <th className="p-2">Perfil</th>
                       <th className="p-2">Setor</th>
+                      <th className="p-2">Unidade</th>
                       <th className="p-2">Colaborador</th>
                     </tr>
                   </thead>
@@ -417,7 +556,9 @@ function ManualPage() {
                         <td className="p-2">{s.start_time}</td>
                         <td className="p-2">{s.end_time}</td>
                         <td className="p-2">{s.duration}</td>
+                        <td className="p-2">{profileMeta.label}</td>
                         <td className="p-2">{form.sector}</td>
+                        <td className="p-2">{units.find((u) => u.id === unitId)?.name ?? "—"}</td>
                         <td className="p-2">{form.full_name}</td>
                       </tr>
                     ))}
