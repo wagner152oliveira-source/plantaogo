@@ -234,6 +234,9 @@ function SchedulePage() {
             </div>
             {canWrite && (
               <>
+                <Button variant="outline" onClick={() => { setBulkOpen(true); setBulkCollabs([]); setBulkReason(""); setBulkMode("delete"); }}>
+                  <Trash2 className="h-4 w-4 mr-2" />Excluir em massa
+                </Button>
                 <Button asChild variant="outline"><Link to="/escala/importar"><Upload className="h-4 w-4 mr-2" />Importar</Link></Button>
                 <Button asChild><Link to="/escala/manual"><Plus className="h-4 w-4 mr-2" />Cadastrar</Link></Button>
               </>
