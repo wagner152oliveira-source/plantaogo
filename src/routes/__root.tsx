@@ -1,4 +1,12 @@
-import { Outlet, Link, createRootRoute, HeadContent, Scripts, useNavigate, useLocation } from "@tanstack/react-router";
+import {
+  Outlet,
+  Link,
+  createRootRoute,
+  HeadContent,
+  Scripts,
+  useNavigate,
+  useLocation,
+} from "@tanstack/react-router";
 import appCss from "../styles.css?url";
 import { AppSidebar } from "@/components/AppSidebar";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
@@ -10,7 +18,6 @@ import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-
 
 const PUBLIC_PATHS = new Set<string>(["/login", "/solicitar-acesso"]);
 
@@ -47,8 +54,16 @@ export const Route = createRootRoute({
       { name: "twitter:title", content: "PlantãoGo — Gestão de Plantões" },
       { property: "og:description", content: "Sistema de gestão de plantões" },
       { name: "twitter:description", content: "Sistema de gestão de plantões" },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/0F22pNOSRGORmTQIVWBg7ilU1Pn1/social-images/social-1779132855201-Gemini_Generated_Image_my2nbimy2nbimy2n.webp" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/0F22pNOSRGORmTQIVWBg7ilU1Pn1/social-images/social-1779132855201-Gemini_Generated_Image_my2nbimy2nbimy2n.webp" },
+      {
+        property: "og:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/0F22pNOSRGORmTQIVWBg7ilU1Pn1/social-images/social-1779132855201-Gemini_Generated_Image_my2nbimy2nbimy2n.webp",
+      },
+      {
+        name: "twitter:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/0F22pNOSRGORmTQIVWBg7ilU1Pn1/social-images/social-1779132855201-Gemini_Generated_Image_my2nbimy2nbimy2n.webp",
+      },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
       { name: "theme-color", content: "#1e3a8a" },
@@ -65,9 +80,11 @@ export const Route = createRootRoute({
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+      },
     ],
-
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -89,16 +106,19 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  const [queryClient] = useState(() => new QueryClient({
-    defaultOptions: {
-      queries: {
-        staleTime: 30_000,
-        gcTime: 5 * 60_000,
-        refetchOnWindowFocus: false,
-        retry: 1,
-      },
-    },
-  }));
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            gcTime: 5 * 60_000,
+            refetchOnWindowFocus: false,
+            retry: 1,
+          },
+        },
+      }),
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <AppShell />
@@ -112,8 +132,9 @@ function AppShell() {
   const { session, roles, profile, loading } = useAuth();
   const isPublic = PUBLIC_PATHS.has(location.pathname);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
-
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (loading) return;
@@ -163,10 +184,18 @@ function AppShell() {
                 <VisuallyHidden>
                   <SheetTitle>Menu de navegação</SheetTitle>
                 </VisuallyHidden>
-                <AppSidebar roles={roles} mode="drawer" onNavigate={() => setMobileNavOpen(false)} />
+                <AppSidebar
+                  roles={roles}
+                  mode="drawer"
+                  onNavigate={() => setMobileNavOpen(false)}
+                />
               </SheetContent>
             </Sheet>
-            <Link to="/" className="md:hidden flex items-center gap-2 min-w-0" aria-label="PlantãoGo">
+            <Link
+              to="/"
+              className="md:hidden flex items-center gap-2 min-w-0"
+              aria-label="PlantãoGo"
+            >
               <Stethoscope className="h-6 w-6 text-primary shrink-0" />
               <span className="font-bold text-base text-foreground truncate">PlantãoGo</span>
             </Link>
@@ -178,7 +207,10 @@ function AppShell() {
             </div>
           </div>
           <div className="flex items-center gap-1 sm:gap-3 shrink-0">
-            <button className="relative p-2 rounded-lg hover:bg-accent transition-colors" aria-label="Notificações">
+            <button
+              className="relative p-2 rounded-lg hover:bg-accent transition-colors"
+              aria-label="Notificações"
+            >
               <Bell className="h-5 w-5 text-muted-foreground" />
             </button>
             <div className="hidden sm:flex h-9 w-9 rounded-full bg-primary items-center justify-center">
@@ -203,4 +235,3 @@ function AppShell() {
     </div>
   );
 }
-

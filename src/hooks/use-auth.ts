@@ -19,7 +19,9 @@ export function useAuth(): AuthState {
   const qc = useQueryClient();
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
       if (!s) qc.removeQueries({ queryKey: ["auth"] });
     });

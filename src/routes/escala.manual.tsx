@@ -4,7 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -82,10 +88,21 @@ type Form = {
 };
 
 const EMPTY: Form = {
-  cpf: "", full_name: "", category: "enfermeiro", sector: "",
-  month: now.getMonth() + 1, year: now.getFullYear(),
-  start_day: 1, profile: "fixed_weekdays", weekdays: [1, 2, 3, 4, 5], free_dates: [],
-  start_time: "07:00", duration: "12", shift_type: "diurno", shifts_count: 0, notes: "",
+  cpf: "",
+  full_name: "",
+  category: "enfermeiro",
+  sector: "",
+  month: now.getMonth() + 1,
+  year: now.getFullYear(),
+  start_day: 1,
+  profile: "fixed_weekdays",
+  weekdays: [1, 2, 3, 4, 5],
+  free_dates: [],
+  start_time: "07:00",
+  duration: "12",
+  shift_type: "diurno",
+  shifts_count: 0,
+  notes: "",
 };
 
 function addMinutes(time: string, mins: number) {
@@ -177,19 +194,53 @@ function expandSegments(form: Form): Segment[] {
     const wd = dt.getDay();
     const dateStr = fmtDate(form.year, form.month, d);
     if (dur === 24) {
-      out.push({ shift_date: dateStr, start_time: form.start_time, end_time: "23:59", weekday: wd, duration: "24h (parte 1)", spans: true });
+      out.push({
+        shift_date: dateStr,
+        start_time: form.start_time,
+        end_time: "23:59",
+        weekday: wd,
+        duration: "24h (parte 1)",
+        spans: true,
+      });
       const next = new Date(form.year, form.month - 1, d + 1);
       const nextStr = fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
-      out.push({ shift_date: nextStr, start_time: "00:00", end_time: form.start_time === "00:00" ? "23:59" : form.start_time, weekday: next.getDay(), duration: "24h (parte 2)", spans: true });
+      out.push({
+        shift_date: nextStr,
+        start_time: "00:00",
+        end_time: form.start_time === "00:00" ? "23:59" : form.start_time,
+        weekday: next.getDay(),
+        duration: "24h (parte 2)",
+        spans: true,
+      });
     } else {
       const end = addMinutes(form.start_time, dur * 60);
       if (end <= form.start_time) {
-        out.push({ shift_date: dateStr, start_time: form.start_time, end_time: "23:59", weekday: wd, duration: `${dur}h (parte 1)`, spans: true });
+        out.push({
+          shift_date: dateStr,
+          start_time: form.start_time,
+          end_time: "23:59",
+          weekday: wd,
+          duration: `${dur}h (parte 1)`,
+          spans: true,
+        });
         const next = new Date(form.year, form.month - 1, d + 1);
         const nextStr = fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate());
-        out.push({ shift_date: nextStr, start_time: "00:00", end_time: end, weekday: next.getDay(), duration: `${dur}h (parte 2)`, spans: true });
+        out.push({
+          shift_date: nextStr,
+          start_time: "00:00",
+          end_time: end,
+          weekday: next.getDay(),
+          duration: `${dur}h (parte 2)`,
+          spans: true,
+        });
       } else {
-        out.push({ shift_date: dateStr, start_time: form.start_time, end_time: end, weekday: wd, duration: `${dur}h` });
+        out.push({
+          shift_date: dateStr,
+          start_time: form.start_time,
+          end_time: end,
+          weekday: wd,
+          duration: `${dur}h`,
+        });
       }
     }
   }
@@ -216,10 +267,17 @@ function ManualPage() {
     (async () => {
       if (!user) return;
       const isAdmin = roles.includes("admin");
-      const { data } = await supabase.from("units").select("id, name").eq("active", true).order("name");
+      const { data } = await supabase
+        .from("units")
+        .select("id, name")
+        .eq("active", true)
+        .order("name");
       let list = data ?? [];
       if (!isAdmin) {
-        const { data: own } = await supabase.from("user_units").select("unit_id").eq("user_id", user.id);
+        const { data: own } = await supabase
+          .from("user_units")
+          .select("unit_id")
+          .eq("user_id", user.id);
         const allowed = new Set((own ?? []).map((u) => u.unit_id));
         list = list.filter((u) => allowed.has(u.id));
       }
@@ -229,7 +287,10 @@ function ManualPage() {
   }, [user, roles]);
 
   useEffect(() => {
-    if (!unitId) { setSectors([]); return; }
+    if (!unitId) {
+      setSectors([]);
+      return;
+    }
     setSectorsLoading(true);
     setForm((f) => ({ ...f, sector: "" }));
     listSectorsFn({ data: { unitId, onlyActive: true } })
@@ -238,7 +299,10 @@ function ManualPage() {
       .finally(() => setSectorsLoading(false));
   }, [unitId, listSectorsFn]);
 
-  const profileMeta = useMemo(() => PROFILES.find((p) => p.value === form.profile)!, [form.profile]);
+  const profileMeta = useMemo(
+    () => PROFILES.find((p) => p.value === form.profile)!,
+    [form.profile],
+  );
   const durationLocked = !!profileMeta.fixedDuration;
   const showWeekdays = form.profile === "fixed_weekdays";
   const showFreeDates = form.profile === "free_dates";
@@ -249,13 +313,21 @@ function ManualPage() {
     try {
       const c = await findFn({ data: { cpf } });
       if (c) {
-        setForm((f) => ({ ...f, cpf, full_name: c.full_name, category: c.category ?? f.category, exists: true }));
+        setForm((f) => ({
+          ...f,
+          cpf,
+          full_name: c.full_name,
+          category: c.category ?? f.category,
+          exists: true,
+        }));
         toast.success(`Colaborador encontrado: ${c.full_name}`);
       } else {
         setForm((f) => ({ ...f, cpf, exists: false }));
         toast.info("CPF não cadastrado — será criado como provisório");
       }
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) {
+      toast.error(e.message);
+    }
   };
 
   const validateForm = (): string[] => {
@@ -268,22 +340,33 @@ function ManualPage() {
     if (!form.sector.trim()) errs.push("Setor obrigatório");
     if (!form.month || !form.year) errs.push("Mês/ano obrigatórios");
     const maxDay = daysInMonth(form.year, form.month);
-    if (!form.start_day || form.start_day < 1 || form.start_day > maxDay) errs.push("Dia de início inválido");
+    if (!form.start_day || form.start_day < 1 || form.start_day > maxDay)
+      errs.push("Dia de início inválido");
     if (!form.profile) errs.push("Perfil de escala obrigatório");
     if (!/^\d{2}:\d{2}$/.test(form.start_time)) errs.push("Hora de início inválida");
     const dur = effectiveDuration(form);
     if (!["6", "12", "24"].includes(dur)) errs.push("Duração obrigatória");
     if (!form.shift_type.trim()) errs.push("Tipo de plantão obrigatório");
-    if (form.profile === "fixed_weekdays" && form.weekdays.length === 0) errs.push("Selecione ao menos um dia da semana");
-    if (form.profile === "free_dates" && form.free_dates.length === 0) errs.push("Selecione ao menos uma data");
+    if (form.profile === "fixed_weekdays" && form.weekdays.length === 0)
+      errs.push("Selecione ao menos um dia da semana");
+    if (form.profile === "free_dates" && form.free_dates.length === 0)
+      errs.push("Selecione ao menos uma data");
     return errs;
   };
 
   const onPreview = () => {
     const errs = validateForm();
-    if (errs.length) { toast.error(errs.join(" • ")); setPreview(null); return; }
+    if (errs.length) {
+      toast.error(errs.join(" • "));
+      setPreview(null);
+      return;
+    }
     const segs = expandSegments(form);
-    if (!segs.length) { toast.warning("Nenhuma data gerada para esse mês e perfil"); setPreview([]); return; }
+    if (!segs.length) {
+      toast.warning("Nenhuma data gerada para esse mês e perfil");
+      setPreview([]);
+      return;
+    }
     setPreview(segs);
   };
 
@@ -311,11 +394,20 @@ function ManualPage() {
       if (res.skipped) parts.push(`${res.skipped} duplicados ignorados`);
       if (res.errors.length) parts.push(`${res.errors.length} com conflito`);
       toast.success(parts.join(" • "));
-      if (res.errors.length) toast.warning(res.errors.slice(0, 3).map((e) => e.error).join(" | "));
+      if (res.errors.length)
+        toast.warning(
+          res.errors
+            .slice(0, 3)
+            .map((e) => e.error)
+            .join(" | "),
+        );
       setPreview(null);
       setForm({ ...EMPTY, month: form.month, year: form.year });
-    } catch (e: any) { toast.error(e.message); }
-    finally { setBusy(false); }
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const years = useMemo(() => {
@@ -326,7 +418,9 @@ function ManualPage() {
   const toggleWeekday = (v: number) => {
     setForm((f) => ({
       ...f,
-      weekdays: f.weekdays.includes(v) ? f.weekdays.filter((x) => x !== v) : [...f.weekdays, v].sort(),
+      weekdays: f.weekdays.includes(v)
+        ? f.weekdays.filter((x) => x !== v)
+        : [...f.weekdays, v].sort(),
     }));
   };
 
@@ -336,7 +430,11 @@ function ManualPage() {
     if (y !== form.year || m !== form.month) {
       return toast.error("A data deve estar no mês/ano selecionado");
     }
-    setForm((f) => f.free_dates.includes(newFreeDate) ? f : { ...f, free_dates: [...f.free_dates, newFreeDate].sort() });
+    setForm((f) =>
+      f.free_dates.includes(newFreeDate)
+        ? f
+        : { ...f, free_dates: [...f.free_dates, newFreeDate].sort() },
+    );
     setNewFreeDate("");
   };
 
@@ -344,84 +442,173 @@ function ManualPage() {
     setForm((f) => ({ ...f, free_dates: f.free_dates.filter((x) => x !== d) }));
   };
 
-  if (!canWrite) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Sem permissão.</CardContent></Card>;
+  if (!canWrite)
+    return (
+      <Card>
+        <CardContent className="p-8 text-sm text-muted-foreground">Sem permissão.</CardContent>
+      </Card>
+    );
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Cadastrar Plantão Manual</h1>
-        <p className="text-muted-foreground text-sm mt-1">Cadastro de escala mensal por perfil de jornada.</p>
+        <p className="text-muted-foreground text-sm mt-1">
+          Cadastro de escala mensal por perfil de jornada.
+        </p>
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Unidade</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base">Unidade</CardTitle>
+        </CardHeader>
         <CardContent>
           <Select value={unitId} onValueChange={setUnitId}>
-            <SelectTrigger className="max-w-md"><SelectValue placeholder="Selecione a unidade" /></SelectTrigger>
-            <SelectContent>{units.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="max-w-md">
+              <SelectValue placeholder="Selecione a unidade" />
+            </SelectTrigger>
+            <SelectContent>
+              {units.map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {u.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Dados do plantão</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base">Dados do plantão</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
               <Label>CPF *</Label>
               <div className="flex gap-2 mt-1">
-                <Input value={form.cpf} onChange={(e) => setForm((f) => ({ ...f, cpf: e.target.value }))} placeholder="000.000.000-00" maxLength={14} />
-                <Button type="button" variant="outline" size="icon" onClick={onLookup}><Search className="h-4 w-4" /></Button>
+                <Input
+                  value={form.cpf}
+                  onChange={(e) => setForm((f) => ({ ...f, cpf: e.target.value }))}
+                  placeholder="000.000.000-00"
+                  maxLength={14}
+                />
+                <Button type="button" variant="outline" size="icon" onClick={onLookup}>
+                  <Search className="h-4 w-4" />
+                </Button>
               </div>
-              {form.exists === true && <p className="text-xs text-success mt-1">Colaborador existente</p>}
-              {form.exists === false && <p className="text-xs text-warning mt-1">Será criado como provisório</p>}
+              {form.exists === true && (
+                <p className="text-xs text-success mt-1">Colaborador existente</p>
+              )}
+              {form.exists === false && (
+                <p className="text-xs text-warning mt-1">Será criado como provisório</p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <Label>Nome completo *</Label>
-              <Input className="mt-1" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} maxLength={200} />
+              <Input
+                className="mt-1"
+                value={form.full_name}
+                onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
+                maxLength={200}
+              />
             </div>
             <div>
               <Label>Categoria profissional *</Label>
-              <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
+              <Select
+                value={form.category}
+                onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <div>
               <Label>Setor *</Label>
-              <Select value={form.sector} onValueChange={(v) => setForm((f) => ({ ...f, sector: v }))} disabled={!unitId || sectorsLoading}>
+              <Select
+                value={form.sector}
+                onValueChange={(v) => setForm((f) => ({ ...f, sector: v }))}
+                disabled={!unitId || sectorsLoading}
+              >
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder={!unitId ? "Escolha a unidade primeiro" : sectorsLoading ? "Carregando..." : sectors.length ? "Selecione o setor" : "Nenhum setor ativo nesta unidade"} />
+                  <SelectValue
+                    placeholder={
+                      !unitId
+                        ? "Escolha a unidade primeiro"
+                        : sectorsLoading
+                          ? "Carregando..."
+                          : sectors.length
+                            ? "Selecione o setor"
+                            : "Nenhum setor ativo nesta unidade"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  {sectors.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+                  {sectors.map((s) => (
+                    <SelectItem key={s.id} value={s.name}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               {unitId && !sectorsLoading && sectors.length === 0 && (
-                <p className="text-xs text-warning mt-1">Cadastre setores ativos em Unidades para esta unidade.</p>
+                <p className="text-xs text-warning mt-1">
+                  Cadastre setores ativos em Unidades para esta unidade.
+                </p>
               )}
             </div>
             <div>
               <Label>Tipo de plantão *</Label>
-              <Input className="mt-1" value={form.shift_type} onChange={(e) => setForm((f) => ({ ...f, shift_type: e.target.value }))} maxLength={50} />
+              <Input
+                className="mt-1"
+                value={form.shift_type}
+                onChange={(e) => setForm((f) => ({ ...f, shift_type: e.target.value }))}
+                maxLength={50}
+              />
             </div>
 
             <div>
               <Label>Mês *</Label>
-              <Select value={String(form.month)} onValueChange={(v) => setForm((f) => ({ ...f, month: parseInt(v, 10) }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+              <Select
+                value={String(form.month)}
+                onValueChange={(v) => setForm((f) => ({ ...f, month: parseInt(v, 10) }))}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                    <SelectItem key={m} value={String(m)}>{String(m).padStart(2, "0")}</SelectItem>
+                    <SelectItem key={m} value={String(m)}>
+                      {String(m).padStart(2, "0")}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div>
               <Label>Ano *</Label>
-              <Select value={String(form.year)} onValueChange={(v) => setForm((f) => ({ ...f, year: parseInt(v, 10) }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>{years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+              <Select
+                value={String(form.year)}
+                onValueChange={(v) => setForm((f) => ({ ...f, year: parseInt(v, 10) }))}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {years.map((y) => (
+                    <SelectItem key={y} value={String(y)}>
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <div>
@@ -432,34 +619,75 @@ function ManualPage() {
                 max={daysInMonth(form.year, form.month)}
                 className="mt-1"
                 value={form.start_day}
-                onChange={(e) => setForm((f) => ({ ...f, start_day: Math.max(1, parseInt(e.target.value || "1", 10) || 1) }))}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    start_day: Math.max(1, parseInt(e.target.value || "1", 10) || 1),
+                  }))
+                }
               />
-              <p className="text-xs text-muted-foreground mt-1">Primeira data considerada para geração automática.</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Primeira data considerada para geração automática.
+              </p>
             </div>
 
             <div className="sm:col-span-2">
               <Label>Perfil de escala *</Label>
-              <Select value={form.profile} onValueChange={(v) => setForm((f) => ({ ...f, profile: v as Profile }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>{PROFILES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+              <Select
+                value={form.profile}
+                onValueChange={(v) => setForm((f) => ({ ...f, profile: v as Profile }))}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROFILES.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
             </div>
             <div>
               <Label>Hora de início *</Label>
-              <Input type="time" className="mt-1" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} />
+              <Input
+                type="time"
+                className="mt-1"
+                value={form.start_time}
+                onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))}
+              />
             </div>
             <div>
-              <Label>Duração *{durationLocked && <span className="text-xs text-muted-foreground ml-1">(definida pelo perfil)</span>}</Label>
+              <Label>
+                Duração *
+                {durationLocked && (
+                  <span className="text-xs text-muted-foreground ml-1">(definida pelo perfil)</span>
+                )}
+              </Label>
               <Select
                 value={effectiveDuration(form)}
                 onValueChange={(v) => setForm((f) => ({ ...f, duration: v as Form["duration"] }))}
                 disabled={durationLocked}
               >
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>{DURATIONS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DURATIONS.map((d) => (
+                    <SelectItem key={d.value} value={d.value}>
+                      {d.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground mt-1">
-                Término: <strong>{effectiveDuration(form) === "24" ? form.start_time : addMinutes(form.start_time, parseInt(effectiveDuration(form), 10) * 60)}</strong>
+                Término:{" "}
+                <strong>
+                  {effectiveDuration(form) === "24"
+                    ? form.start_time
+                    : addMinutes(form.start_time, parseInt(effectiveDuration(form), 10) * 60)}
+                </strong>
                 {effectiveDuration(form) === "24" && " (dia seguinte)"}
               </p>
             </div>
@@ -494,7 +722,9 @@ function ManualPage() {
                   onChange={(e) => setNewFreeDate(e.target.value)}
                   className="max-w-xs"
                 />
-                <Button type="button" variant="outline" onClick={addFreeDate}>Adicionar data</Button>
+                <Button type="button" variant="outline" onClick={addFreeDate}>
+                  Adicionar data
+                </Button>
               </div>
               {form.free_dates.length > 0 && (
                 <div className="flex flex-wrap gap-2 mt-3">
@@ -520,22 +750,40 @@ function ManualPage() {
                 max={daysInMonth(form.year, form.month)}
                 className="mt-1"
                 value={form.shifts_count}
-                onChange={(e) => setForm((f) => ({ ...f, shifts_count: Math.max(0, parseInt(e.target.value || "0", 10) || 0) }))}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    shifts_count: Math.max(0, parseInt(e.target.value || "0", 10) || 0),
+                  }))
+                }
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Limita o total de plantões gerados pelo perfil. <strong>0 = sem limite</strong> (usa todas as datas do perfil).
+                Limita o total de plantões gerados pelo perfil. <strong>0 = sem limite</strong> (usa
+                todas as datas do perfil).
               </p>
             </div>
           </div>
 
           <div>
             <Label>Observações</Label>
-            <Textarea className="mt-1" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} maxLength={500} rows={2} />
+            <Textarea
+              className="mt-1"
+              value={form.notes}
+              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+              maxLength={500}
+              rows={2}
+            />
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onPreview}><Eye className="h-4 w-4 mr-2" />Pré-visualizar</Button>
-            <Button type="button" onClick={onSave} disabled={busy}><Save className="h-4 w-4 mr-2" />Salvar escala mensal</Button>
+            <Button type="button" variant="outline" onClick={onPreview}>
+              <Eye className="h-4 w-4 mr-2" />
+              Pré-visualizar
+            </Button>
+            <Button type="button" onClick={onSave} disabled={busy}>
+              <Save className="h-4 w-4 mr-2" />
+              Salvar escala mensal
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -545,7 +793,11 @@ function ManualPage() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               Prévia — {preview.length} plantão(ões) • {profileMeta.label}
-              {preview.some((s) => s.spans) && <Badge variant="secondary" className="gap-1"><AlertTriangle className="h-3 w-3" /> turnos que cruzam a meia-noite são divididos</Badge>}
+              {preview.some((s) => s.spans) && (
+                <Badge variant="secondary" className="gap-1">
+                  <AlertTriangle className="h-3 w-3" /> turnos que cruzam a meia-noite são divididos
+                </Badge>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent>

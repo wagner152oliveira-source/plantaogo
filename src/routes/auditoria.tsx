@@ -11,8 +11,13 @@ export const Route = createFileRoute("/auditoria")({
 });
 
 interface LogRow {
-  id: string; actor_name: string | null; action: string; entity: string;
-  entity_id: string | null; details: any; created_at: string;
+  id: string;
+  actor_name: string | null;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  details: any;
+  created_at: string;
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -32,7 +37,11 @@ function AuditPage() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
+      const { data } = await supabase
+        .from("audit_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
       setRows((data as LogRow[] | null) ?? []);
       setLoading(false);
     })();
@@ -45,12 +54,18 @@ function AuditPage() {
         <p className="text-muted-foreground text-sm mt-1">Registro de todas as ações do sistema</p>
       </div>
       {loading ? (
-        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Carregando...</CardContent></Card>
+        <Card>
+          <CardContent className="p-8 text-center text-sm text-muted-foreground">
+            Carregando...
+          </CardContent>
+        </Card>
       ) : rows.length === 0 ? (
-        <Card><CardContent className="p-12 text-center text-muted-foreground">
-          <ClipboardList className="h-10 w-10 mx-auto mb-3 opacity-40" />
-          <p className="text-sm">Nenhuma ação registrada ainda.</p>
-        </CardContent></Card>
+        <Card>
+          <CardContent className="p-12 text-center text-muted-foreground">
+            <ClipboardList className="h-10 w-10 mx-auto mb-3 opacity-40" />
+            <p className="text-sm">Nenhuma ação registrada ainda.</p>
+          </CardContent>
+        </Card>
       ) : (
         <Card>
           <CardContent className="p-0 overflow-x-auto">
@@ -66,11 +81,19 @@ function AuditPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b last:border-0 hover:bg-muted/20 align-top">
-                    <td className="p-3 text-xs text-muted-foreground whitespace-nowrap">{new Date(r.created_at).toLocaleString("pt-BR")}</td>
+                    <td className="p-3 text-xs text-muted-foreground whitespace-nowrap">
+                      {new Date(r.created_at).toLocaleString("pt-BR")}
+                    </td>
                     <td className="p-3">{r.actor_name ?? "—"}</td>
-                    <td className="p-3"><Badge variant="secondary">{ACTION_LABELS[r.action] ?? r.action}</Badge></td>
+                    <td className="p-3">
+                      <Badge variant="secondary">{ACTION_LABELS[r.action] ?? r.action}</Badge>
+                    </td>
                     <td className="p-3 text-xs text-muted-foreground">
-                      {r.details && <pre className="whitespace-pre-wrap break-words font-mono text-[11px]">{JSON.stringify(r.details, null, 0)}</pre>}
+                      {r.details && (
+                        <pre className="whitespace-pre-wrap break-words font-mono text-[11px]">
+                          {JSON.stringify(r.details, null, 0)}
+                        </pre>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -1,6 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CalendarDays, ArrowLeftRight, Users, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
+import {
+  CalendarDays,
+  ArrowLeftRight,
+  Users,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -14,8 +21,14 @@ function DashboardPage() {
     staleTime: 60_000,
     queryFn: async () => {
       const [{ count: pend }, { count: users }] = await Promise.all([
-        supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pendente"),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "ativo"),
+        supabase
+          .from("access_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pendente"),
+        supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "ativo"),
       ]);
       return { pendingRequests: pend ?? 0, activeUsers: users ?? 0 };
     },
@@ -26,7 +39,12 @@ function DashboardPage() {
   const stats = [
     { label: "Próximos Plantões", value: 0, icon: CalendarDays, color: "text-primary" },
     { label: "Trocas Pendentes", value: 0, icon: ArrowLeftRight, color: "text-warning" },
-    { label: "Solicitações de Acesso", value: pendingRequests, icon: CheckCircle2, color: "text-info" },
+    {
+      label: "Solicitações de Acesso",
+      value: pendingRequests,
+      icon: CheckCircle2,
+      color: "text-info",
+    },
     { label: "Profissionais Ativos", value: activeUsers, icon: Users, color: "text-success" },
   ];
 

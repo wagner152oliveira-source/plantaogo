@@ -8,7 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/solicitar-acesso")({
@@ -22,7 +28,9 @@ const schema = z.object({
   email: z.string().trim().email("E-mail inválido").max(255),
   cpf: z.string().trim().regex(cpfRegex, "CPF inválido (11 dígitos)"),
   unit_id: z.string().uuid("Selecione uma unidade"),
-  category: z.enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"]).optional(),
+  category: z
+    .enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"])
+    .optional(),
   council: z.string().trim().max(50).optional().or(z.literal("")),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   reason: z.string().trim().max(1000).optional().or(z.literal("")),
@@ -32,8 +40,14 @@ type Unit = { id: string; name: string };
 
 function RequestAccessPage() {
   const [form, setForm] = useState({
-    full_name: "", email: "", cpf: "", unit_id: "", category: "" as string,
-    council: "", phone: "", reason: "",
+    full_name: "",
+    email: "",
+    cpf: "",
+    unit_id: "",
+    category: "" as string,
+    council: "",
+    phone: "",
+    reason: "",
   });
   const [units, setUnits] = useState<Unit[]>([]);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -43,7 +57,11 @@ function RequestAccessPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    supabase.from("units").select("id,name").eq("active", true).order("name")
+    supabase
+      .from("units")
+      .select("id,name")
+      .eq("active", true)
+      .order("name")
       .then(({ data }) => setUnits(data ?? []));
   }, []);
 
@@ -122,7 +140,8 @@ function RequestAccessPage() {
             <CheckCircle2 className="h-14 w-14 text-success mx-auto mb-4" />
             <h2 className="text-xl font-semibold mb-2">Solicitação enviada</h2>
             <p className="text-sm text-muted-foreground mb-6">
-              Sua solicitação está com status <strong>pendente</strong>. Um administrador irá analisar e você receberá acesso por e-mail.
+              Sua solicitação está com status <strong>pendente</strong>. Um administrador irá
+              analisar e você receberá acesso por e-mail.
             </p>
             <Button asChild className="w-full">
               <Link to="/login">Voltar ao login</Link>
@@ -150,14 +169,29 @@ function RequestAccessPage() {
               <div className="flex items-center gap-4">
                 <div className="h-20 w-20 rounded-full bg-muted overflow-hidden flex items-center justify-center border">
                   {avatarPreview ? (
-                    <img src={avatarPreview} alt="Pré-visualização" className="h-full w-full object-cover" />
+                    <img
+                      src={avatarPreview}
+                      alt="Pré-visualização"
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <UserIcon className="h-8 w-8 text-muted-foreground" />
                   )}
                 </div>
                 <div className="space-y-1">
-                  <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
-                  <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFile}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileRef.current?.click()}
+                  >
                     <Upload className="h-4 w-4 mr-2" /> Foto de perfil
                   </Button>
                   <p className="text-xs text-muted-foreground">PNG ou JPG, até 5MB.</p>
@@ -167,29 +201,56 @@ function RequestAccessPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="full_name">Nome completo *</Label>
-                  <Input id="full_name" value={form.full_name} onChange={(e) => update("full_name", e.target.value)} required />
+                  <Input
+                    id="full_name"
+                    value={form.full_name}
+                    onChange={(e) => update("full_name", e.target.value)}
+                    required
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">E-mail *</Label>
-                  <Input id="email" type="email" value={form.email} onChange={(e) => update("email", e.target.value)} required />
+                  <Input
+                    id="email"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => update("email", e.target.value)}
+                    required
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone">Telefone</Label>
-                  <Input id="phone" value={form.phone} onChange={(e) => update("phone", e.target.value)} />
+                  <Input
+                    id="phone"
+                    value={form.phone}
+                    onChange={(e) => update("phone", e.target.value)}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="cpf">CPF *</Label>
-                  <Input id="cpf" value={form.cpf} onChange={(e) => update("cpf", e.target.value)} placeholder="000.000.000-00" required />
+                  <Input
+                    id="cpf"
+                    value={form.cpf}
+                    onChange={(e) => update("cpf", e.target.value)}
+                    placeholder="000.000.000-00"
+                    required
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="unit_id">Unidade *</Label>
                   <Select value={form.unit_id} onValueChange={(v) => update("unit_id", v)}>
                     <SelectTrigger id="unit_id">
-                      <SelectValue placeholder={units.length ? "Selecione a unidade" : "Nenhuma unidade cadastrada"} />
+                      <SelectValue
+                        placeholder={
+                          units.length ? "Selecione a unidade" : "Nenhuma unidade cadastrada"
+                        }
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {units.map((u) => (
-                        <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.name}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -197,7 +258,9 @@ function RequestAccessPage() {
                 <div className="space-y-2">
                   <Label htmlFor="category">Categoria</Label>
                   <Select value={form.category} onValueChange={(v) => update("category", v)}>
-                    <SelectTrigger id="category"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                    <SelectTrigger id="category">
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="medico">Médico(a)</SelectItem>
                       <SelectItem value="enfermeiro">Enfermeiro(a)</SelectItem>
@@ -209,11 +272,20 @@ function RequestAccessPage() {
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="council">Conselho (ex: CRM-SP 12345)</Label>
-                  <Input id="council" value={form.council} onChange={(e) => update("council", e.target.value)} />
+                  <Input
+                    id="council"
+                    value={form.council}
+                    onChange={(e) => update("council", e.target.value)}
+                  />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="reason">Motivo / observações</Label>
-                  <Textarea id="reason" value={form.reason} onChange={(e) => update("reason", e.target.value)} rows={3} />
+                  <Textarea
+                    id="reason"
+                    value={form.reason}
+                    onChange={(e) => update("reason", e.target.value)}
+                    rows={3}
+                  />
                 </div>
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
@@ -221,7 +293,9 @@ function RequestAccessPage() {
               </Button>
               <p className="text-sm text-muted-foreground text-center">
                 Já tem acesso?{" "}
-                <Link to="/login" className="text-primary font-medium hover:underline">Entrar</Link>
+                <Link to="/login" className="text-primary font-medium hover:underline">
+                  Entrar
+                </Link>
               </p>
             </form>
           </CardContent>

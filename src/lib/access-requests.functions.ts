@@ -8,9 +8,23 @@ async function getRoles(supabase: any, userId: string): Promise<string[]> {
   return (data ?? []).map((r: any) => r.role);
 }
 
-async function audit(actorId: string, actorName: string | null, action: string, entity: string, entityId: string | null, unitId: string | null, details: any) {
+async function audit(
+  actorId: string,
+  actorName: string | null,
+  action: string,
+  entity: string,
+  entityId: string | null,
+  unitId: string | null,
+  details: any,
+) {
   await supabaseAdmin.from("audit_logs").insert({
-    actor_id: actorId, actor_name: actorName, action, entity, entity_id: entityId, unit_id: unitId, details,
+    actor_id: actorId,
+    actor_name: actorName,
+    action,
+    entity,
+    entity_id: entityId,
+    unit_id: unitId,
+    details,
   });
 }
 
@@ -37,23 +51,36 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
       throw new Error("Apenas Super Administrador pode criar administradores");
     }
 
-    const { data: req } = await supabaseAdmin.from("access_requests").select("*").eq("id", data.requestId).single();
+    const { data: req } = await supabaseAdmin
+      .from("access_requests")
+      .select("*")
+      .eq("id", data.requestId)
+      .single();
     if (!req) throw new Error("Solicitação não encontrada");
     if (req.status !== "pendente") throw new Error("Solicitação já processada");
 
     // Gestor can only approve for own units
     if (!isAdmin) {
-      const { data: myUnits } = await supabase.from("user_units").select("unit_id").eq("user_id", userId);
+      const { data: myUnits } = await supabase
+        .from("user_units")
+        .select("unit_id")
+        .eq("user_id", userId);
       const allowed = (myUnits ?? []).map((u: any) => u.unit_id);
       if (!allowed.includes(data.unitId)) throw new Error("Você não administra esta unidade");
     }
 
     const tempPassword = `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
     const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-      email: req.email, password: tempPassword, email_confirm: true,
+      email: req.email,
+      password: tempPassword,
+      email_confirm: true,
       user_metadata: {
-        full_name: req.full_name, cpf: req.cpf, category: data.category,
-        council: req.council, phone: req.phone, role: data.role,
+        full_name: req.full_name,
+        cpf: req.cpf,
+        category: data.category,
+        council: req.council,
+        phone: req.phone,
+        role: data.role,
       },
     });
     if (createErr || !created.user) throw new Error(createErr?.message || "Falha ao criar usuário");
@@ -61,21 +88,46 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
     // Override role + profile fields
     await supabaseAdmin.from("user_roles").delete().eq("user_id", created.user.id);
     await supabaseAdmin.from("user_roles").insert({ user_id: created.user.id, role: data.role });
-    await supabaseAdmin.from("profiles").update({
-      category: data.category,
-      status: data.active ? "ativo" : "inativo",
-    }).eq("id", created.user.id);
-    await supabaseAdmin.from("user_units").insert({ user_id: created.user.id, unit_id: data.unitId });
+    await supabaseAdmin
+      .from("profiles")
+      .update({
+        category: data.category,
+        status: data.active ? "ativo" : "inativo",
+      })
+      .eq("id", created.user.id);
+    await supabaseAdmin
+      .from("user_units")
+      .insert({ user_id: created.user.id, unit_id: data.unitId });
 
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-    await supabaseAdmin.from("access_requests").update({
-      status: "aprovada", reviewed_by: userId, reviewed_at: new Date().toISOString(),
-      unit_id: data.unitId, category: data.category,
-    }).eq("id", data.requestId);
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    await supabaseAdmin
+      .from("access_requests")
+      .update({
+        status: "aprovada",
+        reviewed_by: userId,
+        reviewed_at: new Date().toISOString(),
+        unit_id: data.unitId,
+        category: data.category,
+      })
+      .eq("id", data.requestId);
 
-    await audit(userId, actor?.full_name ?? null, "approve_access_request", "user", created.user.id, data.unitId, {
-      email: req.email, role: data.role, category: data.category,
-    });
+    await audit(
+      userId,
+      actor?.full_name ?? null,
+      "approve_access_request",
+      "user",
+      created.user.id,
+      data.unitId,
+      {
+        email: req.email,
+        role: data.role,
+        category: data.category,
+      },
+    );
 
     return { ok: true, email: req.email, tempPassword };
   });
@@ -93,19 +145,42 @@ export const rejectAccessRequest = createServerFn({ method: "POST" })
     const roles = await getRoles(supabase, userId);
     if (!roles.includes("admin") && !roles.includes("gestor")) throw new Error("Acesso negado");
 
-    const { data: req } = await supabaseAdmin.from("access_requests").select("*").eq("id", data.requestId).single();
+    const { data: req } = await supabaseAdmin
+      .from("access_requests")
+      .select("*")
+      .eq("id", data.requestId)
+      .single();
     if (!req) throw new Error("Solicitação não encontrada");
 
-    const { error } = await supabaseAdmin.from("access_requests").update({
-      status: "recusada", reviewed_by: userId,
-      reviewed_at: new Date().toISOString(), review_notes: data.notes,
-    }).eq("id", data.requestId).eq("status", "pendente");
+    const { error } = await supabaseAdmin
+      .from("access_requests")
+      .update({
+        status: "recusada",
+        reviewed_by: userId,
+        reviewed_at: new Date().toISOString(),
+        review_notes: data.notes,
+      })
+      .eq("id", data.requestId)
+      .eq("status", "pendente");
     if (error) throw new Error(error.message);
 
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-    await audit(userId, actor?.full_name ?? null, "reject_access_request", "access_request", data.requestId, req.unit_id, {
-      email: req.email, reason: data.notes,
-    });
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    await audit(
+      userId,
+      actor?.full_name ?? null,
+      "reject_access_request",
+      "access_request",
+      data.requestId,
+      req.unit_id,
+      {
+        email: req.email,
+        reason: data.notes,
+      },
+    );
     return { ok: true };
   });
 
@@ -123,21 +198,43 @@ export const upsertUnit = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const roles = await getRoles(supabase, userId);
-    if (!roles.includes("admin")) throw new Error("Apenas Super Administrador pode gerenciar unidades");
+    if (!roles.includes("admin"))
+      throw new Error("Apenas Super Administrador pode gerenciar unidades");
 
     const payload = { name: data.name, address: data.address || null, active: data.active };
     let result;
     if (data.id) {
-      const { data: row, error } = await supabaseAdmin.from("units").update(payload).eq("id", data.id).select().single();
+      const { data: row, error } = await supabaseAdmin
+        .from("units")
+        .update(payload)
+        .eq("id", data.id)
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       result = row;
     } else {
-      const { data: row, error } = await supabaseAdmin.from("units").insert(payload).select().single();
+      const { data: row, error } = await supabaseAdmin
+        .from("units")
+        .insert(payload)
+        .select()
+        .single();
       if (error) throw new Error(error.message);
       result = row;
     }
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-    await audit(userId, actor?.full_name ?? null, data.id ? "update_unit" : "create_unit", "unit", result.id, result.id, payload);
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    await audit(
+      userId,
+      actor?.full_name ?? null,
+      data.id ? "update_unit" : "create_unit",
+      "unit",
+      result.id,
+      result.id,
+      payload,
+    );
     return result;
   });
 
@@ -156,8 +253,14 @@ export const setUserRole = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
     await supabaseAdmin.from("user_roles").insert({ user_id: data.userId, role: data.role });
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-    await audit(userId, actor?.full_name ?? null, "set_user_role", "user", data.userId, null, { role: data.role });
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    await audit(userId, actor?.full_name ?? null, "set_user_role", "user", data.userId, null, {
+      role: data.role,
+    });
     return { ok: true };
   });
 
@@ -175,12 +278,18 @@ export const setUserUnits = createServerFn({ method: "POST" })
 
     await supabaseAdmin.from("user_units").delete().eq("user_id", data.userId);
     if (data.unitIds.length > 0) {
-      await supabaseAdmin.from("user_units").insert(
-        data.unitIds.map((unit_id) => ({ user_id: data.userId, unit_id }))
-      );
+      await supabaseAdmin
+        .from("user_units")
+        .insert(data.unitIds.map((unit_id) => ({ user_id: data.userId, unit_id })));
     }
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-    await audit(userId, actor?.full_name ?? null, "set_user_units", "user", data.userId, null, { unitIds: data.unitIds });
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    await audit(userId, actor?.full_name ?? null, "set_user_units", "user", data.userId, null, {
+      unitIds: data.unitIds,
+    });
     return { ok: true };
   });
 
@@ -188,7 +297,9 @@ const updateUserSchema = z.object({
   userId: z.string().uuid(),
   full_name: z.string().trim().min(2).max(200).optional(),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
-  category: z.enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"]).optional(),
+  category: z
+    .enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"])
+    .optional(),
   council: z.string().trim().max(50).optional().or(z.literal("")),
   status: z.enum(["ativo", "inativo"]).optional(),
 });
@@ -206,7 +317,11 @@ export const updateUserProfile = createServerFn({ method: "POST" })
     }
     const { error } = await supabaseAdmin.from("profiles").update(patch).eq("id", data.userId);
     if (error) throw new Error(error.message);
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
     await audit(userId, actor?.full_name ?? null, "update_user", "user", data.userId, null, patch);
     return { ok: true };
   });
@@ -225,20 +340,42 @@ export const createUnitAdmin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const roles = await getRoles(supabase, userId);
-    if (!roles.includes("admin")) throw new Error("Apenas Super Administrador pode criar administradores de unidade");
+    if (!roles.includes("admin"))
+      throw new Error("Apenas Super Administrador pode criar administradores de unidade");
 
     const tempPassword = `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-      email: data.email, password: tempPassword, email_confirm: true,
-      user_metadata: { full_name: data.full_name, cpf: data.cpf, phone: data.phone, role: "gestor" },
+      email: data.email,
+      password: tempPassword,
+      email_confirm: true,
+      user_metadata: {
+        full_name: data.full_name,
+        cpf: data.cpf,
+        phone: data.phone,
+        role: "gestor",
+      },
     });
     if (error || !created.user) throw new Error(error?.message || "Falha ao criar");
 
     await supabaseAdmin.from("user_roles").delete().eq("user_id", created.user.id);
     await supabaseAdmin.from("user_roles").insert({ user_id: created.user.id, role: "gestor" });
-    await supabaseAdmin.from("user_units").insert({ user_id: created.user.id, unit_id: data.unitId });
+    await supabaseAdmin
+      .from("user_units")
+      .insert({ user_id: created.user.id, unit_id: data.unitId });
 
-    const { data: actor } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
-    await audit(userId, actor?.full_name ?? null, "create_unit_admin", "user", created.user.id, data.unitId, { email: data.email });
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    await audit(
+      userId,
+      actor?.full_name ?? null,
+      "create_unit_admin",
+      "user",
+      created.user.id,
+      data.unitId,
+      { email: data.email },
+    );
     return { ok: true, email: data.email, tempPassword };
   });
