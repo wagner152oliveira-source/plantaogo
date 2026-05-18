@@ -981,6 +981,79 @@ function SchedulePage() {
           </DialogContent>
         </Dialog>
 
+        {/* Troca de plantão — profissionais disponíveis */}
+        <Dialog open={!!swapTarget} onOpenChange={(o) => !o && setSwapTarget(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Trocar plantão</DialogTitle>
+            </DialogHeader>
+            {swapTarget && (
+              <div className="space-y-3">
+                <div className="text-sm text-muted-foreground">
+                  {swapTarget.shift_date} · {swapTarget.start_time.slice(0, 5)}–
+                  {swapTarget.end_time.slice(0, 5)} · {swapTarget.sector}
+                  {swapTarget.collaborator?.category
+                    ? ` · ${swapTarget.collaborator.category}`
+                    : ""}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Profissionais da mesma unidade
+                  {swapTarget.collaborator?.category ? " e categoria" : ""}.
+                </div>
+                <div className="max-h-[50vh] overflow-y-auto border rounded-md divide-y">
+                  {swapLoading && (
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                      Carregando…
+                    </div>
+                  )}
+                  {!swapLoading && swapList.length === 0 && (
+                    <div className="p-6 text-center text-sm text-muted-foreground">
+                      Nenhum profissional encontrado.
+                    </div>
+                  )}
+                  {!swapLoading &&
+                    swapList.map((c) => (
+                      <div key={c.id} className="flex items-center gap-3 p-3">
+                        <Avatar className="h-9 w-9">
+                          <AvatarImage src={c.avatar_url ?? undefined} />
+                          <AvatarFallback>{initials(c.full_name)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium truncate">{c.full_name}</div>
+                          <div className="text-xs text-muted-foreground truncate">
+                            {c.category ?? "—"}
+                            {c.conflict
+                              ? ` · ocupado ${c.conflict.start_time.slice(0, 5)}–${c.conflict.end_time.slice(0, 5)}`
+                              : ""}
+                          </div>
+                        </div>
+                        {c.available ? (
+                          <Badge className="bg-success/15 text-success border-success/30 gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> Disponível
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-muted-foreground gap-1">
+                            <XCircle className="h-3 w-3" /> Ocupado
+                          </Badge>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!c.available}
+                          onClick={() => requestSwap(c)}
+                        >
+                          <ArrowLeftRight className="h-4 w-4 mr-1" />
+                          Trocar
+                        </Button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+
         {/* Cancelar plantão (motivo) */}
         <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && setCancelTarget(null)}>
           <DialogContent className="max-w-sm">
