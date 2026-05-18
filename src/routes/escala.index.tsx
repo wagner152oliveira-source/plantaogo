@@ -219,25 +219,31 @@ function SchedulePage() {
     setSwapList([]);
     setSwapLoading(true);
     try {
+      // Busca profissionais ativos de TODAS as unidades acessíveis (RLS aplica)
       const { data: collabs } = await supabase
         .from("collaborators" as any)
-        .select("id, full_name, category, avatar_url, status, unit_id")
-        .eq("unit_id", shift.unit_id)
+        .select("id, full_name, category, avatar_url, status, unit_id, unit:units(name)")
         .eq("status", "ativo")
         .order("full_name", { ascending: true })
-        .limit(500);
+        .limit(1000);
       const sameCat = (collabs ?? []).filter(
         (c: any) =>
           c.id !== shift.collaborator_id &&
           (!shift.collaborator?.category || c.category === shift.collaborator?.category),
       );
-      const { data: dayShifts } = await supabase
-        .from("shifts" as any)
-        .select("collaborator_id, start_time, end_time, sector, status")
-        .eq("unit_id", shift.unit_id)
-        .eq("shift_date", shift.shift_date)
-        .neq("status", "cancelado")
-        .limit(500);
+      // Conflitos: qualquer plantão do colaborador no mesmo dia (qualquer unidade)
+      const collabIds = sameCat.map((c: any) => c.id);
+      let dayShifts: any[] = [];
+      if (collabIds.length > 0) {
+        const { data } = await supabase
+          .from("shifts" as any)
+          .select("collaborator_id, start_time, end_time, sector, status, unit_id")
+          .eq("shift_date", shift.shift_date)
+          .neq("status", "cancelado")
+          .in("collaborator_id", collabIds)
+          .limit(2000);
+        dayShifts = data ?? [];
+      }
       const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
         const toMin = (t: string) => {
           const [h, m] = t.split(":").map(Number);
@@ -250,7 +256,7 @@ function SchedulePage() {
         return aS < bE && bS < aE;
       };
       const list: SwapCandidate[] = sameCat.map((c: any) => {
-        const conflict = (dayShifts ?? []).find(
+        const conflict = dayShifts.find(
           (s: any) =>
             s.collaborator_id === c.id &&
             overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
@@ -260,18 +266,32 @@ function SchedulePage() {
           full_name: c.full_name,
           category: c.category,
           avatar_url: c.avatar_url,
+          unit_id: c.unit_id ?? null,
+          unit_name: c.unit?.name ?? null,
           available: !conflict,
           conflict: conflict
             ? {
-                start_time: (conflict as any).start_time as string,
-                end_time: (conflict as any).end_time as string,
-                sector: (conflict as any).sector as string,
+                start_time: conflict.start_time as string,
+                end_time: conflict.end_time as string,
+                sector: conflict.sector as string,
               }
             : undefined,
         };
       });
-      list.sort((a, b) => Number(b.available) - Number(a.available) || a.full_name.localeCompare(b.full_name));
+      // Mesma unidade primeiro, depois disponíveis, depois alfabético
+      list.sort(
+        (a, b) =>
+          Number(b.unit_id === shift.unit_id) - Number(a.unit_id === shift.unit_id) ||
+          Number(b.available) - Number(a.available) ||
+          a.full_name.localeCompare(b.full_name),
+      );
       setSwapList(list);
+    } catch (e: any) {
+      toast.error(e.message ?? "Falha ao carregar profissionais");
+    } finally {
+      setSwapLoading(false);
+    }
+  };
     } catch (e: any) {
       toast.error(e.message ?? "Falha ao carregar profissionais");
     } finally {
