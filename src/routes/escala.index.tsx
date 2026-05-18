@@ -63,6 +63,11 @@ function durationBadgeClass(h: number) {
   return "bg-primary/15 text-primary border-primary/30";
 }
 
+function isDaytime(start: string) {
+  const h = parseInt(start.slice(0, 2), 10);
+  return h >= 6 && h < 18;
+}
+
 function SchedulePage() {
   const { roles } = useAuth();
   const canWrite = roles.includes("admin") || roles.includes("gestor");
