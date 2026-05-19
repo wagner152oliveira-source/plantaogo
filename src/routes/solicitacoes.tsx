@@ -106,8 +106,9 @@ function RequestsPage() {
           active: approveForm.active,
         },
       });
-      toast.success(`Aprovado: ${res.email} · senha temporária: ${res.tempPassword}`, {
-        duration: 20000,
+      toast.success(`Aprovado: ${res.email}`, {
+        description: "Um e-mail com a senha de acesso foi enviado para o usuário.",
+        duration: 8000,
       });
       setApproveOpen(null);
       await load();

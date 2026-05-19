@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendWelcomeEmail } from "./email.server";
 
 async function getRoles(supabase: any, userId: string): Promise<string[]> {
   const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
@@ -128,6 +129,9 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
         category: data.category,
       },
     );
+
+    // Send the password via email
+    await sendWelcomeEmail(req.email, req.full_name, tempPassword);
 
     return { ok: true, email: req.email, tempPassword };
   });
@@ -377,5 +381,9 @@ export const createUnitAdmin = createServerFn({ method: "POST" })
       data.unitId,
       { email: data.email },
     );
+    
+    // Send the password via email
+    await sendWelcomeEmail(data.email, data.full_name, tempPassword);
+    
     return { ok: true, email: data.email, tempPassword };
   });

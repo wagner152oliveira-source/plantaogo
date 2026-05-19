@@ -40,6 +40,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelShift, bulkDeleteShifts } from "@/lib/shifts.functions";
+import { requestShiftSwap } from "@/lib/swap.functions";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -123,9 +124,19 @@ function SchedulePage() {
   const { roles, user } = useAuth();
   const currentUserId = user?.id;
   const canWrite = roles.includes("admin") || roles.includes("gestor");
+  const isProfessional = !canWrite;
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [loading, setLoading] = useState(true);
   const cancelFn = useServerFn(cancelShift);
+  const swapFn = useServerFn(requestShiftSwap);
+
+  // Collaborator profile do usuário logado (para auto-filtro de profissional)
+  const [myCollab, setMyCollab] = useState<{
+    id: string;
+    category: string | null;
+    unit_id: string | null;
+    unit_name: string | null;
+  } | null>(null);
 
   const today = new Date();
   const [view, setView] = useState<"calendar" | "list">("calendar");
@@ -190,6 +201,32 @@ function SchedulePage() {
     setShifts((data as any) ?? []);
     setLoading(false);
   };
+  // Carregar perfil do profissional logado para auto-filtro
+  useEffect(() => {
+    if (!currentUserId) return;
+    (async () => {
+      const { data } = await supabase
+        .from("collaborators" as any)
+        .select("id, category, unit_id, unit:units(name)")
+        .eq("user_id", currentUserId)
+        .eq("status", "ativo")
+        .maybeSingle();
+      if (data) {
+        setMyCollab({
+          id: (data as any).id,
+          category: (data as any).category,
+          unit_id: (data as any).unit_id,
+          unit_name: (data as any).unit?.name ?? null,
+        });
+        // Auto-aplicar filtro para profissionais
+        if (isProfessional) {
+          if ((data as any).unit_id) setFUnit((data as any).unit_id);
+          if ((data as any).category) setFCategory((data as any).category);
+        }
+      }
+    })();
+  }, [currentUserId, isProfessional]);
+
   useEffect(() => {
     load(); /* eslint-disable-next-line */
   }, [year, month]);
@@ -293,10 +330,25 @@ function SchedulePage() {
     }
   };
 
-  const requestSwap = (candidate: SwapCandidate) => {
-    toast.success(`Solicitação de troca enviada para ${candidate.full_name}`);
-    setSwapTarget(null);
-    setSelectedShift(null);
+  const [swapBusy, setSwapBusy] = useState(false);
+  const requestSwap = async (candidate: SwapCandidate) => {
+    if (!swapTarget) return;
+    setSwapBusy(true);
+    try {
+      await swapFn({
+        data: {
+          shiftId: swapTarget.id,
+          targetId: candidate.id,
+        },
+      });
+      toast.success(`Solicitação de troca enviada para ${candidate.full_name}`);
+      setSwapTarget(null);
+      setSelectedShift(null);
+    } catch (e: any) {
+      toast.error(e.message ?? "Falha ao solicitar troca");
+    } finally {
+      setSwapBusy(false);
+    }
   };
 
   const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
@@ -969,14 +1021,16 @@ function SchedulePage() {
                 )}
                 {selectedShift.status === "ativo" && (
                   <div className="flex flex-col gap-2">
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => openSwap(selectedShift)}
-                    >
-                      <ArrowLeftRight className="h-4 w-4 mr-2" />
-                      Solicitar troca
-                    </Button>
+                    {isUserShift(selectedShift, currentUserId) && (
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => openSwap(selectedShift)}
+                      >
+                        <ArrowLeftRight className="h-4 w-4 mr-2" />
+                        Solicitar troca
+                      </Button>
+                    )}
                     {canWrite && (
                       <Button
                         variant="destructive"
@@ -1056,11 +1110,11 @@ function SchedulePage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={!c.available}
+                          disabled={!c.available || swapBusy}
                           onClick={() => requestSwap(c)}
                         >
                           <ArrowLeftRight className="h-4 w-4 mr-1" />
-                          Trocar
+                          {swapBusy ? "Enviando…" : "Trocar"}
                         </Button>
                       </div>
                     ))}
