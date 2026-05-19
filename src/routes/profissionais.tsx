@@ -35,6 +35,7 @@ export const Route = createFileRoute("/profissionais")({
 interface Row {
   id: string;
   full_name: string;
+  cpf: string | null;
   category: string | null;
   council: string | null;
   phone: string | null;
@@ -78,7 +79,7 @@ function UsersPage() {
     const [{ data: profiles }, { data: ur }, { data: uu }, { data: us }] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, full_name, category, council, phone, status")
+        .select("id, full_name, cpf, category, council, phone, status")
         .order("full_name"),
       supabase.from("user_roles").select("user_id, role"),
       supabase.from("user_units").select("user_id, unit_id"),
@@ -301,6 +302,10 @@ function UsersPage() {
                 value={form.full_name}
                 onChange={(e) => setForm((s) => ({ ...s, full_name: e.target.value }))}
               />
+            </div>
+            <div className="space-y-2">
+              <Label>CPF</Label>
+              <Input value={editing?.cpf ?? "Não informado"} readOnly className="bg-muted/50" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
