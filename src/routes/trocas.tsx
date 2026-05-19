@@ -357,7 +357,8 @@ function ExchangesPage() {
           <div>
             <h2 className="text-sm font-semibold">Repasses de plantão</h2>
             <p className="text-xs text-muted-foreground">
-              Plantões que podem ser assumidos por outro profissional, com aprovação do gestor.
+              Plantões que podem ser assumidos por outro profissional da mesma unidade, inclusive em
+              outro setor, com aprovação do gestor.
             </p>
           </div>
           {filteredHandoffs.map((item) => {

@@ -47,6 +47,19 @@ function overlaps(a1: string, a2: string, b1: string, b2: string) {
   return aS < bE && bS < aE;
 }
 
+function isMissingRelationError(error: any) {
+  const message = String(error?.message ?? "");
+  return (
+    error?.code === "PGRST205" ||
+    message.includes("schema cache") ||
+    message.includes("does not exist")
+  );
+}
+
+function pendingMigrationMessage(moduleName: string) {
+  return `O módulo de ${moduleName} está pronto no app, mas a tabela ainda não foi aplicada no banco. Aplique as migrations do Supabase antes de usar esta ação.`;
+}
+
 async function hasShiftConflict(collaboratorId: string, shift: any, ignoreShiftId?: string) {
   let query = supabaseAdmin
     .from("shifts")
@@ -507,9 +520,8 @@ export const requestShiftHandoff = createServerFn({ method: "POST" })
       .eq("shift_id", data.shiftId)
       .in("status", ["aberto", "aguardando_aprovacao"]);
     if (existingErr) {
-      throw new Error(
-        "O módulo de repasse ainda não está aplicado no banco. Sincronize as migrations.",
-      );
+      if (isMissingRelationError(existingErr)) throw new Error(pendingMigrationMessage("repasse"));
+      throw new Error(existingErr.message);
     }
     if ((existing?.length ?? 0) > 0) {
       throw new Error("Este plantão já possui um repasse em andamento");
@@ -525,7 +537,10 @@ export const requestShiftHandoff = createServerFn({ method: "POST" })
     )
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (isMissingRelationError(error)) throw new Error(pendingMigrationMessage("repasse"));
+      throw new Error(error.message);
+    }
 
     await audit(
       userId,

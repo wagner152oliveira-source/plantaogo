@@ -1046,7 +1046,7 @@ function SchedulePage() {
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {canWrite
-                    ? "Troca direta para profissionais da mesma unidade"
+                    ? "Troca direta entre setores da mesma unidade"
                     : "Profissionais da mesma unidade"}
                   {swapTarget.collaborator?.category ? " e categoria" : ""}.
                 </div>
@@ -1115,8 +1115,9 @@ function SchedulePage() {
                 {handoffTarget?.end_time.slice(0, 5)} · {handoffTarget?.sector}
               </p>
               <p className="text-xs text-muted-foreground">
-                O plantão ficará disponível para profissionais da mesma unidade e categoria. A
-                transferência só será efetivada após aprovação do gestor.
+                O plantão ficará disponível para profissionais da mesma unidade e categoria, mesmo
+                que sejam de outro setor. A transferência só será efetivada após aprovação do
+                gestor.
               </p>
               <div>
                 <Label>Observação (opcional)</Label>
