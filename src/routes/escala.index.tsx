@@ -39,8 +39,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
-import { cancelShift, bulkDeleteShifts } from "@/lib/shifts.functions";
-import { requestShiftSwap } from "@/lib/swap.functions";
+import { cancelShift, bulkDeleteShifts, getShiftsList } from "@/lib/shifts.functions";
+import { requestShiftSwap, getSwapCandidatesList } from "@/lib/swap.functions";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -183,21 +183,12 @@ function SchedulePage() {
   const [swapList, setSwapList] = useState<SwapCandidate[]>([]);
   const [swapLoading, setSwapLoading] = useState(false);
 
+  const getShiftsFn = useServerFn(getShiftsList);
+  const getSwapCandidatesFn = useServerFn(getSwapCandidatesList);
+
   const load = async () => {
     setLoading(true);
-    const monthStart = `${year}-${String(month + 1).padStart(2, "0")}-01`;
-    const nextMonth =
-      month === 11 ? `${year + 1}-01-01` : `${year}-${String(month + 2).padStart(2, "0")}-01`;
-    const { data } = await supabase
-      .from("shifts" as any)
-      .select(
-        "id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url, user_id), unit:units(name)",
-      )
-      .gte("shift_date", monthStart)
-      .lt("shift_date", nextMonth)
-      .order("shift_date", { ascending: true })
-      .order("start_time", { ascending: true })
-      .limit(2000);
+    const data = await getShiftsFn({ data: { year, month } });
     setShifts((data as any) ?? []);
     setLoading(false);
   };
@@ -256,66 +247,9 @@ function SchedulePage() {
     setSwapList([]);
     setSwapLoading(true);
     try {
-      // Busca profissionais ativos de TODAS as unidades acessíveis (RLS aplica)
-      const { data: collabs } = await supabase
-        .from("collaborators" as any)
-        .select("id, full_name, category, avatar_url, status, unit_id, unit:units(name)")
-        .eq("status", "ativo")
-        .order("full_name", { ascending: true })
-        .limit(1000);
-      const sameCat = (collabs ?? []).filter(
-        (c: any) =>
-          c.id !== shift.collaborator_id &&
-          c.unit_id === shift.unit_id &&
-          (!shift.collaborator?.category || c.category === shift.collaborator?.category),
-      );
-      // Conflitos: qualquer plantão do colaborador no mesmo dia (qualquer unidade)
-      const collabIds = sameCat.map((c: any) => c.id);
-      let dayShifts: any[] = [];
-      if (collabIds.length > 0) {
-        const { data } = await supabase
-          .from("shifts" as any)
-          .select("collaborator_id, start_time, end_time, sector, status, unit_id")
-          .eq("shift_date", shift.shift_date)
-          .neq("status", "cancelado")
-          .in("collaborator_id", collabIds)
-          .limit(2000);
-        dayShifts = data ?? [];
-      }
-      const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
-        const toMin = (t: string) => {
-          const [h, m] = t.split(":").map(Number);
-          return h * 60 + m;
-        };
-        let aS = toMin(a1), aE = toMin(a2);
-        let bS = toMin(b1), bE = toMin(b2);
-        if (aE <= aS) aE += 24 * 60;
-        if (bE <= bS) bE += 24 * 60;
-        return aS < bE && bS < aE;
-      };
-      const list: SwapCandidate[] = sameCat.map((c: any) => {
-        const conflict = dayShifts.find(
-          (s: any) =>
-            s.collaborator_id === c.id &&
-            overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
-        );
-        return {
-          id: c.id,
-          full_name: c.full_name,
-          category: c.category,
-          avatar_url: c.avatar_url,
-          unit_id: c.unit_id ?? null,
-          unit_name: c.unit?.name ?? null,
-          available: !conflict,
-          conflict: conflict
-            ? {
-                start_time: conflict.start_time as string,
-                end_time: conflict.end_time as string,
-                sector: conflict.sector as string,
-              }
-            : undefined,
-        };
-      });
+      const rawList = await getSwapCandidatesFn({ data: { shiftId: shift.id } });
+      const list = rawList as SwapCandidate[];
+      setSwapList(list);
       // Mesma unidade primeiro, depois disponíveis, depois alfabético
       list.sort(
         (a, b) =>

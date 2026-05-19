@@ -277,3 +277,86 @@ export const cancelSwapRequest = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+export const getSwapCandidatesList = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ shiftId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    
+    // Check if the user is authorized for the shift
+    const { data: shift } = await supabaseAdmin
+      .from("shifts")
+      .select("id, unit_id, collaborator_id, shift_date, start_time, end_time, collaborator:collaborators(category)")
+      .eq("id", data.shiftId)
+      .single();
+      
+    if (!shift) throw new Error("Plantão não encontrado");
+
+    // Fetch all active collaborators in the same unit
+    let q = supabaseAdmin
+      .from("collaborators")
+      .select("id, full_name, category, avatar_url, status, unit_id, unit:units(name)")
+      .eq("status", "ativo")
+      .eq("unit_id", shift.unit_id)
+      .order("full_name", { ascending: true })
+      .limit(1000);
+
+    if (shift.collaborator?.category) {
+      q = q.eq("category", shift.collaborator.category);
+    }
+
+    const { data: collabs, error: collabsErr } = await q;
+    if (collabsErr) throw new Error("Falha ao buscar profissionais: " + collabsErr.message);
+
+    // Filter out the current shift owner
+    const candidates = ((collabs as any[]) ?? []).filter((c: any) => c.id !== shift.collaborator_id);
+
+    if (candidates.length === 0) return [];
+
+    // Check conflicts for the same day
+    const candidateIds = candidates.map((c: any) => c.id);
+    const { data: dayShifts } = await supabaseAdmin
+      .from("shifts")
+      .select("collaborator_id, start_time, end_time, sector, status, unit_id")
+      .eq("shift_date", shift.shift_date)
+      .neq("status", "cancelado")
+      .in("collaborator_id", candidateIds);
+
+    const shiftsToCompare = (dayShifts as any[]) ?? [];
+
+    const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
+      const toMin = (t: string) => {
+        const [h, m] = t.split(":").map(Number);
+        return h * 60 + m;
+      };
+      let aS = toMin(a1), aE = toMin(a2);
+      let bS = toMin(b1), bE = toMin(b2);
+      if (aE <= aS) aE += 24 * 60;
+      if (bE <= bS) bE += 24 * 60;
+      return aS < bE && bS < aE;
+    };
+
+    const list = candidates.map((c: any) => {
+      const conflict = shiftsToCompare.find(s => 
+        s.collaborator_id === c.id && overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time)
+      );
+      
+      return {
+        id: c.id,
+        full_name: c.full_name,
+        category: c.category,
+        avatar_url: c.avatar_url,
+        unit_id: c.unit_id ?? null,
+        unit_name: c.unit?.name ?? null,
+        available: !conflict,
+        conflict: conflict ? {
+          start_time: conflict.start_time as string,
+          end_time: conflict.end_time as string,
+          sector: conflict.sector as string,
+        } : undefined,
+      };
+    });
+
+    return list;
+  });
