@@ -276,9 +276,14 @@ function SchedulePage() {
           targetId: candidate.id,
         },
       });
-      toast.success(`Solicitação de troca enviada para ${candidate.full_name}`);
+      toast.success(
+        canWrite
+          ? `Plantão trocado para ${candidate.full_name}`
+          : `Solicitação de troca enviada para ${candidate.full_name}`,
+      );
       setSwapTarget(null);
       setSelectedShift(null);
+      await load();
     } catch (e: any) {
       toast.error(e.message ?? "Falha ao solicitar troca");
     } finally {
@@ -956,14 +961,14 @@ function SchedulePage() {
                 )}
                 {selectedShift.status === "ativo" && (
                   <div className="flex flex-col gap-2">
-                    {isUserShift(selectedShift, currentUserId) && (
+                    {(canWrite || isUserShift(selectedShift, currentUserId)) && (
                       <Button
                         variant="outline"
                         className="w-full"
                         onClick={() => openSwap(selectedShift)}
                       >
                         <ArrowLeftRight className="h-4 w-4 mr-2" />
-                        Solicitar troca
+                        {canWrite ? "Trocar plantão" : "Solicitar troca"}
                       </Button>
                     )}
                     {canWrite && (
@@ -1002,14 +1007,14 @@ function SchedulePage() {
                     : ""}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Profissionais da mesma unidade
+                  {canWrite
+                    ? "Troca direta para profissionais da mesma unidade"
+                    : "Profissionais da mesma unidade"}
                   {swapTarget.collaborator?.category ? " e categoria" : ""}.
                 </div>
                 <div className="max-h-[50vh] overflow-y-auto border rounded-md divide-y">
                   {swapLoading && (
-                    <div className="p-6 text-center text-sm text-muted-foreground">
-                      Carregando…
-                    </div>
+                    <div className="p-6 text-center text-sm text-muted-foreground">Carregando…</div>
                   )}
                   {!swapLoading && swapList.length === 0 && (
                     <div className="p-6 text-center text-sm text-muted-foreground">
@@ -1049,7 +1054,7 @@ function SchedulePage() {
                           onClick={() => requestSwap(c)}
                         >
                           <ArrowLeftRight className="h-4 w-4 mr-1" />
-                          {swapBusy ? "Enviando…" : "Trocar"}
+                          {swapBusy ? "Processando…" : canWrite ? "Trocar agora" : "Solicitar"}
                         </Button>
                       </div>
                     ))}
@@ -1058,7 +1063,6 @@ function SchedulePage() {
             )}
           </DialogContent>
         </Dialog>
-
 
         {/* Cancelar plantão (motivo) */}
         <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && setCancelTarget(null)}>

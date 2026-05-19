@@ -13,6 +13,40 @@ async function getCollaboratorByUserId(userId: string) {
   return data;
 }
 
+async function getUserRoles(userId: string) {
+  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
+  return ((data ?? []) as Array<{ role: string }>).map((r) => r.role);
+}
+
+async function userCanManageUnit(userId: string, unitId: string, roles: string[]) {
+  if (roles.includes("admin")) return true;
+  if (!roles.includes("gestor")) return false;
+
+  const { data } = await supabaseAdmin
+    .from("user_units")
+    .select("unit_id")
+    .eq("user_id", userId)
+    .eq("unit_id", unitId)
+    .maybeSingle();
+
+  return Boolean(data);
+}
+
+function toMin(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function overlaps(a1: string, a2: string, b1: string, b2: string) {
+  const aS = toMin(a1);
+  let aE = toMin(a2);
+  const bS = toMin(b1);
+  let bE = toMin(b2);
+  if (aE <= aS) aE += 24 * 60;
+  if (bE <= bS) bE += 24 * 60;
+  return aS < bE && bS < aE;
+}
+
 async function audit(
   actorId: string,
   action: string,
@@ -54,24 +88,19 @@ export const requestShiftSwap = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { userId } = context;
-
-    // Buscar collaborator do usuário logado
-    const requester = await getCollaboratorByUserId(userId);
-    if (!requester) throw new Error("Seu cadastro de profissional não foi encontrado");
+    const roles = await getUserRoles(userId);
 
     // Buscar o plantão
     const { data: shift } = await supabaseAdmin
       .from("shifts")
-      .select("id, collaborator_id, unit_id, shift_date, start_time, end_time, sector, status, shift_type")
+      .select(
+        "id, collaborator_id, unit_id, shift_date, start_time, end_time, sector, status, shift_type",
+      )
       .eq("id", data.shiftId)
       .maybeSingle();
     if (!shift) throw new Error("Plantão não encontrado");
     if (shift.status !== "ativo") throw new Error("Plantão não está ativo");
-
-    // Garantir que o profissional é dono do plantão
-    if (shift.collaborator_id !== requester.id) {
-      throw new Error("Você só pode solicitar troca de seus próprios plantões");
-    }
+    const canManage = await userCanManageUnit(userId, shift.unit_id, roles);
 
     // Verificar que o target existe e é da mesma categoria e unidade
     const { data: target } = await supabaseAdmin
@@ -84,41 +113,113 @@ export const requestShiftSwap = createServerFn({ method: "POST" })
     if (target.unit_id !== shift.unit_id) {
       throw new Error("O profissional deve ser da mesma unidade de saúde");
     }
-    if (requester.category && target.category && requester.category !== target.category) {
+
+    const { data: currentOwner } = await supabaseAdmin
+      .from("collaborators")
+      .select("id, full_name, category")
+      .eq("id", shift.collaborator_id)
+      .maybeSingle();
+    if (!currentOwner) throw new Error("Profissional atual do plantão não encontrado");
+    if (target.id === currentOwner.id) {
+      throw new Error("Selecione um profissional diferente do atual");
+    }
+    if (currentOwner.category && target.category && currentOwner.category !== target.category) {
       throw new Error("O profissional deve ser da mesma categoria");
     }
 
+    // Gestor da unidade e superadmin fazem a troca diretamente, sem depender da fila de solicitações.
+    if (canManage) {
+      const { data: conflicts } = await supabaseAdmin
+        .from("shifts")
+        .select("id, start_time, end_time")
+        .eq("collaborator_id", target.id)
+        .eq("shift_date", shift.shift_date)
+        .eq("status", "ativo")
+        .neq("id", data.shiftId);
+
+      const hasConflict = (conflicts ?? []).some((s: any) =>
+        overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
+      );
+      if (hasConflict) {
+        throw new Error(
+          "Conflito de horário detectado — profissional já tem plantão nesse horário",
+        );
+      }
+
+      const { error: swapErr } = await supabaseAdmin
+        .from("shifts")
+        .update({ collaborator_id: target.id })
+        .eq("id", data.shiftId);
+      if (swapErr) throw new Error(swapErr.message);
+
+      await audit(userId, "direct_shift_swap", "shift", data.shiftId, shift.unit_id, {
+        shift_id: data.shiftId,
+        shift_date: shift.shift_date,
+        from_collaborator: currentOwner.full_name,
+        to_collaborator: target.full_name,
+        actor_role: roles.includes("admin") ? "admin" : "gestor",
+        reason: data.reason || null,
+      });
+
+      return { ok: true, mode: "direct" };
+    }
+
+    // Buscar collaborator do usuário logado
+    const requester = await getCollaboratorByUserId(userId);
+    if (!requester) throw new Error("Seu cadastro de profissional não foi encontrado");
+
+    // Garantir que o profissional é dono do plantão
+    if (shift.collaborator_id !== requester.id) {
+      throw new Error("Você só pode solicitar troca de seus próprios plantões");
+    }
+
     // Verificar que não há solicitação pendente para o mesmo plantão/target
-    const { data: existing } = await supabaseAdmin
+    const { data: existing, error: existingErr } = await supabaseAdmin
       .from("shift_swap_requests" as any)
       .select("id")
       .eq("shift_id", data.shiftId)
       .eq("target_id", data.targetId)
       .eq("status", "pendente");
+    if (existingErr) {
+      throw new Error(
+        "O módulo de solicitações de troca ainda não está aplicado no banco. Gestores podem fazer troca direta; para solicitações entre profissionais, sincronize as migrations.",
+      );
+    }
     if ((existing?.length ?? 0) > 0) {
       throw new Error("Já existe uma solicitação de troca pendente para este profissional");
     }
 
     // Criar solicitação
-    const { data: created, error } = await (supabaseAdmin
-      .from("shift_swap_requests" as any)
-      .insert({
+    const { data: created, error } = await (
+      supabaseAdmin.from("shift_swap_requests" as any).insert({
         shift_id: data.shiftId,
         requester_id: requester.id,
         target_id: data.targetId,
         reason: data.reason || null,
         status: "pendente",
-      }) as any)
+      }) as any
+    )
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      throw new Error(
+        "O módulo de solicitações de troca ainda não está aplicado no banco. Gestores podem fazer troca direta; para solicitações entre profissionais, sincronize as migrations.",
+      );
+    }
 
-    await audit(userId, "request_shift_swap", "shift_swap_request", (created as any).id, shift.unit_id, {
-      shift_id: data.shiftId,
-      shift_date: shift.shift_date,
-      requester: requester.full_name,
-      target: target.full_name,
-    });
+    await audit(
+      userId,
+      "request_shift_swap",
+      "shift_swap_request",
+      (created as any).id,
+      shift.unit_id,
+      {
+        shift_id: data.shiftId,
+        shift_date: shift.shift_date,
+        requester: requester.full_name,
+        target: target.full_name,
+      },
+    );
 
     return { id: created.id };
   });
@@ -145,11 +246,11 @@ export const respondShiftSwap = createServerFn({ method: "POST" })
     if (!target) throw new Error("Seu cadastro de profissional não foi encontrado");
 
     // Buscar a solicitação
-    const { data: req } = await supabaseAdmin
+    const { data: req } = (await supabaseAdmin
       .from("shift_swap_requests" as any)
       .select("id, shift_id, requester_id, target_id, status")
       .eq("id", data.requestId)
-      .maybeSingle() as any;
+      .maybeSingle()) as any;
     if (!req) throw new Error("Solicitação não encontrada");
     if ((req as any).status !== "pendente") throw new Error("Solicitação já foi respondida");
 
@@ -188,20 +289,8 @@ export const respondShiftSwap = createServerFn({ method: "POST" })
         .eq("shift_date", shift.shift_date)
         .eq("status", "ativo");
 
-      const toMin = (t: string) => {
-        const [h, m] = t.split(":").map(Number);
-        return h * 60 + m;
-      };
-      const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
-        let aS = toMin(a1), aE = toMin(a2);
-        let bS = toMin(b1), bE = toMin(b2);
-        if (aE <= aS) aE += 24 * 60;
-        if (bE <= bS) bE += 24 * 60;
-        return aS < bE && bS < aE;
-      };
-
-      const hasConflict = (conflicts ?? []).some(
-        (s: any) => overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
+      const hasConflict = (conflicts ?? []).some((s: any) =>
+        overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
       );
       if (hasConflict) {
         // Reverter status
@@ -222,17 +311,27 @@ export const respondShiftSwap = createServerFn({ method: "POST" })
       // Cancelar outras solicitações pendentes do mesmo plantão
       await supabaseAdmin
         .from("shift_swap_requests" as any)
-        .update({ status: "cancelada", response_note: "Troca aceita por outro profissional" } as any)
+        .update({
+          status: "cancelada",
+          response_note: "Troca aceita por outro profissional",
+        } as any)
         .eq("shift_id", (req as any).shift_id)
         .eq("status", "pendente")
         .neq("id", data.requestId);
 
-      await audit(userId, "accept_shift_swap", "shift_swap_request", data.requestId, shift.unit_id, {
-        shift_id: (req as any).shift_id,
-        shift_date: shift.shift_date,
-        from_collaborator: (req as any).requester_id,
-        to_collaborator: target.id,
-      });
+      await audit(
+        userId,
+        "accept_shift_swap",
+        "shift_swap_request",
+        data.requestId,
+        shift.unit_id,
+        {
+          shift_id: (req as any).shift_id,
+          shift_date: shift.shift_date,
+          from_collaborator: (req as any).requester_id,
+          to_collaborator: target.id,
+        },
+      );
     } else {
       await audit(userId, "reject_shift_swap", "shift_swap_request", data.requestId, null, {
         shift_id: (req as any).shift_id,
@@ -247,22 +346,21 @@ export const respondShiftSwap = createServerFn({ method: "POST" })
  */
 export const cancelSwapRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) =>
-    z.object({ requestId: z.string().uuid() }).parse(i),
-  )
+  .inputValidator((i) => z.object({ requestId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { userId } = context;
 
     const requester = await getCollaboratorByUserId(userId);
     if (!requester) throw new Error("Seu cadastro de profissional não foi encontrado");
 
-    const { data: req } = await supabaseAdmin
+    const { data: req } = (await supabaseAdmin
       .from("shift_swap_requests" as any)
       .select("id, requester_id, status, shift_id")
       .eq("id", data.requestId)
-      .maybeSingle() as any;
+      .maybeSingle()) as any;
     if (!req) throw new Error("Solicitação não encontrada");
-    if ((req as any).requester_id !== requester.id) throw new Error("Apenas o solicitante pode cancelar");
+    if ((req as any).requester_id !== requester.id)
+      throw new Error("Apenas o solicitante pode cancelar");
     if ((req as any).status !== "pendente") throw new Error("Solicitação já foi respondida");
 
     const { error } = await supabaseAdmin
@@ -282,16 +380,27 @@ export const getSwapCandidatesList = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ shiftId: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    
+    const { userId } = context;
+
     // Check if the user is authorized for the shift
     const { data: shift } = await supabaseAdmin
       .from("shifts")
-      .select("id, unit_id, collaborator_id, shift_date, start_time, end_time, collaborator:collaborators(category)")
+      .select(
+        "id, unit_id, collaborator_id, shift_date, start_time, end_time, collaborator:collaborators(category)",
+      )
       .eq("id", data.shiftId)
       .single();
-      
+
     if (!shift) throw new Error("Plantão não encontrado");
+
+    const roles = await getUserRoles(userId);
+    const canManage = await userCanManageUnit(userId, shift.unit_id, roles);
+    if (!canManage) {
+      const requester = await getCollaboratorByUserId(userId);
+      if (!requester || requester.id !== shift.collaborator_id) {
+        throw new Error("Sem permissão para trocar este plantão");
+      }
+    }
 
     // Fetch all active collaborators in the same unit
     let q = supabaseAdmin
@@ -310,7 +419,9 @@ export const getSwapCandidatesList = createServerFn({ method: "POST" })
     if (collabsErr) throw new Error("Falha ao buscar profissionais: " + collabsErr.message);
 
     // Filter out the current shift owner
-    const candidates = ((collabs as any[]) ?? []).filter((c: any) => c.id !== shift.collaborator_id);
+    const candidates = ((collabs as any[]) ?? []).filter(
+      (c: any) => c.id !== shift.collaborator_id,
+    );
 
     if (candidates.length === 0) return [];
 
@@ -325,23 +436,13 @@ export const getSwapCandidatesList = createServerFn({ method: "POST" })
 
     const shiftsToCompare = (dayShifts as any[]) ?? [];
 
-    const overlaps = (a1: string, a2: string, b1: string, b2: string) => {
-      const toMin = (t: string) => {
-        const [h, m] = t.split(":").map(Number);
-        return h * 60 + m;
-      };
-      let aS = toMin(a1), aE = toMin(a2);
-      let bS = toMin(b1), bE = toMin(b2);
-      if (aE <= aS) aE += 24 * 60;
-      if (bE <= bS) bE += 24 * 60;
-      return aS < bE && bS < aE;
-    };
-
     const list = candidates.map((c: any) => {
-      const conflict = shiftsToCompare.find(s => 
-        s.collaborator_id === c.id && overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time)
+      const conflict = shiftsToCompare.find(
+        (s) =>
+          s.collaborator_id === c.id &&
+          overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
       );
-      
+
       return {
         id: c.id,
         full_name: c.full_name,
@@ -350,11 +451,13 @@ export const getSwapCandidatesList = createServerFn({ method: "POST" })
         unit_id: c.unit_id ?? null,
         unit_name: c.unit?.name ?? null,
         available: !conflict,
-        conflict: conflict ? {
-          start_time: conflict.start_time as string,
-          end_time: conflict.end_time as string,
-          sector: conflict.sector as string,
-        } : undefined,
+        conflict: conflict
+          ? {
+              start_time: conflict.start_time as string,
+              end_time: conflict.end_time as string,
+              sector: conflict.sector as string,
+            }
+          : undefined,
       };
     });
 
