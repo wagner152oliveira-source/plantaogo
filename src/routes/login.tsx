@@ -14,8 +14,8 @@ export const Route = createFileRoute("/login")({
 });
 
 const schema = z.object({
-  email: z.string().email("E-mail inválido"),
-  password: z.string().min(6, "Mínimo de 6 caracteres"),
+  email: z.string().trim().toLowerCase().email("E-mail inválido"),
+  password: z.string().trim().min(6, "Mínimo de 6 caracteres"),
 });
 
 function LoginPage() {
@@ -37,8 +37,9 @@ function LoginPage() {
       toast.error(parsed.error.issues[0].message);
       return;
     }
+    const credentials = parsed.data;
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword(credentials);
     setLoading(false);
     if (error) {
       toast.error(

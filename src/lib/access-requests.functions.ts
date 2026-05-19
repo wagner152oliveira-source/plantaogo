@@ -483,6 +483,7 @@ export const resetUserPassword = createServerFn({ method: "POST" })
       manualPassword || `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
     const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       password: tempPassword,
+      email_confirm: true,
     });
     if (updateErr) throw new Error("Falha ao redefinir a senha");
 
