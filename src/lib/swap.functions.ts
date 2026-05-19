@@ -47,6 +47,21 @@ function overlaps(a1: string, a2: string, b1: string, b2: string) {
   return aS < bE && bS < aE;
 }
 
+function todayIso() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Fortaleza",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function assertFutureOrTodayShift(shiftDate: string) {
+  if (shiftDate < todayIso()) {
+    throw new Error("Não é permitido trocar ou repassar plantões de dias passados");
+  }
+}
+
 function isMissingRelationError(error: any) {
   const message = String(error?.message ?? "");
   return (
@@ -129,6 +144,7 @@ export const requestShiftSwap = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!shift) throw new Error("Plantão não encontrado");
     if (shift.status !== "ativo") throw new Error("Plantão não está ativo");
+    assertFutureOrTodayShift(shift.shift_date);
     const canManage = await userCanManageUnit(userId, shift.unit_id, roles);
 
     // Verificar que o target existe e é da mesma categoria e unidade
@@ -309,6 +325,7 @@ export const respondShiftSwap = createServerFn({ method: "POST" })
         .eq("id", (req as any).shift_id)
         .maybeSingle();
       if (!shift) throw new Error("Plantão não encontrado");
+      assertFutureOrTodayShift(shift.shift_date);
 
       // Verificar conflito de horário do target nesse dia
       const { data: conflicts } = await supabaseAdmin
@@ -421,6 +438,7 @@ export const getSwapCandidatesList = createServerFn({ method: "POST" })
       .single();
 
     if (!shift) throw new Error("Plantão não encontrado");
+    assertFutureOrTodayShift(shift.shift_date);
 
     const roles = await getUserRoles(userId);
     const canManage = await userCanManageUnit(userId, shift.unit_id, roles);
@@ -510,6 +528,7 @@ export const requestShiftHandoff = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!shift) throw new Error("Plantão não encontrado");
     if (shift.status !== "ativo") throw new Error("Plantão não está ativo");
+    assertFutureOrTodayShift(shift.shift_date);
     if (shift.collaborator_id !== requester.id) {
       throw new Error("Você só pode repassar seus próprios plantões");
     }
@@ -584,6 +603,7 @@ export const claimShiftHandoff = createServerFn({ method: "POST" })
     const shift = Array.isArray(req.shift) ? req.shift[0] : req.shift;
     if (!shift) throw new Error("Plantão não encontrado");
     if (shift.status !== "ativo") throw new Error("Plantão não está ativo");
+    assertFutureOrTodayShift(shift.shift_date);
     if (claimant.unit_id !== shift.unit_id) {
       throw new Error("Você precisa ser da mesma unidade para assumir este plantão");
     }
@@ -656,6 +676,7 @@ export const reviewShiftHandoff = createServerFn({ method: "POST" })
 
     const shift = Array.isArray(req.shift) ? req.shift[0] : req.shift;
     if (!shift) throw new Error("Plantão não encontrado");
+    assertFutureOrTodayShift(shift.shift_date);
     if (!(await userCanManageUnit(userId, shift.unit_id, roles))) {
       throw new Error("Sem permissão para aprovar repasses desta unidade");
     }

@@ -120,6 +120,19 @@ function isUserShift(shift: Shift, userId?: string | null) {
   return Boolean(userId && shift.collaborator?.user_id === userId);
 }
 
+function todayIso() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Fortaleza",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function isPastShift(shift: Shift) {
+  return shift.shift_date < todayIso();
+}
+
 function SchedulePage() {
   const { roles, user } = useAuth();
   const currentUserId = user?.id;
@@ -984,9 +997,9 @@ function SchedulePage() {
                 {selectedShift.cancel_reason && (
                   <Field label="Cancelamento" value={selectedShift.cancel_reason} />
                 )}
-                {selectedShift.status === "ativo" && (
+                {selectedShift.status === "ativo" && !isPastShift(selectedShift) && (
                   <div className="flex flex-col gap-2">
-                    {canWrite && (
+                    {(canWrite || isUserShift(selectedShift, currentUserId)) && (
                       <Button
                         variant="outline"
                         className="w-full"
