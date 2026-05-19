@@ -19,12 +19,16 @@ import { UserPlus, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORY_LABELS } from "@/lib/mock-data";
-import { approveAccessRequest, rejectAccessRequest, resendAccessPassword } from "@/lib/access-requests.functions";
+import {
+  approveAccessRequest,
+  rejectAccessRequest,
+  resendAccessPassword,
+} from "@/lib/access-requests.functions";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/solicitacoes")({
   component: RequestsPage,
-  head: () => ({ meta: [{ title: "Solicitações de Acesso — PlantãoGo" }] }),
+  head: () => ({ meta: [{ title: "Solicitações de Acesso - PlantãoGo" }] }),
 });
 
 interface Request {
@@ -108,7 +112,9 @@ function RequestsPage() {
         },
       });
       toast.success(`Aprovado: ${res.email}`, {
-        description: "Um e-mail com a senha de acesso foi enviado para o usuário.",
+        description: res.usedChosenPassword
+          ? "Usuário liberado com a senha escolhida na solicitação."
+          : "Um e-mail com a senha de acesso foi enviado para o usuário.",
         duration: 8000,
       });
       setApproveOpen(null);
@@ -138,7 +144,12 @@ function RequestsPage() {
   }
 
   async function doResendPassword(reqId: string) {
-    if (!confirm("Isso irá gerar uma nova senha temporária e enviar por e-mail para o usuário. Tem certeza?")) return;
+    if (
+      !confirm(
+        "Isso irá gerar uma nova senha temporária e enviar por e-mail para o usuário. Tem certeza?",
+      )
+    )
+      return;
     setBusy(reqId);
     try {
       const res = await resendPasswordFn({ data: { requestId: reqId } });
@@ -209,7 +220,7 @@ function RequestsPage() {
                       </p>
                       {r.unit_id && (
                         <p className="text-xs text-muted-foreground">
-                          Unidade solicitada: {units.find((u) => u.id === r.unit_id)?.name ?? "—"}
+                          Unidade solicitada: {units.find((u) => u.id === r.unit_id)?.name ?? "-"}
                         </p>
                       )}
                       {r.reason && (

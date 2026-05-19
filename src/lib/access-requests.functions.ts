@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendWelcomeEmail } from "./email.server";
+import { sendAccessApprovedEmail, sendWelcomeEmail } from "./email.server";
 
 async function getRoles(supabase: any, userId: string): Promise<string[]> {
   const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
@@ -27,6 +27,20 @@ async function audit(
     unit_id: unitId,
     details,
   });
+}
+
+async function findAuthUserByEmail(email: string) {
+  let page = 1;
+  while (true) {
+    const {
+      data: { users },
+      error,
+    } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 100 });
+    if (error || !users || users.length === 0) return null;
+    const found = users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+    if (found) return found;
+    page++;
+  }
 }
 
 const approveSchema = z.object({
@@ -71,7 +85,7 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
     }
 
     const tempPassword = `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
-    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+    let { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
       email: req.email,
       password: tempPassword,
       email_confirm: true,
@@ -84,7 +98,32 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
         role: data.role,
       },
     });
-    if (createErr || !created.user) throw new Error(createErr?.message || "Falha ao criar usuário");
+    let usedChosenPassword = false;
+    if (createErr) {
+      const existingUser = await findAuthUserByEmail(req.email);
+      if (!existingUser) throw new Error(createErr.message);
+      created = { user: existingUser } as any;
+      usedChosenPassword = true;
+      createErr = null;
+    }
+    if (!created.user) throw new Error("Falha ao criar usuário");
+
+    const { error: authUpdateErr } = await supabaseAdmin.auth.admin.updateUserById(
+      created.user.id,
+      {
+        email_confirm: true,
+        user_metadata: {
+          full_name: req.full_name,
+          cpf: req.cpf,
+          category: data.category,
+          council: req.council,
+          phone: req.phone,
+          role: data.role,
+          status: data.active ? "ativo" : "inativo",
+        },
+      },
+    );
+    if (authUpdateErr) throw new Error(authUpdateErr.message);
 
     // Override role + profile fields
     await supabaseAdmin.from("user_roles").delete().eq("user_id", created.user.id);
@@ -92,6 +131,10 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("profiles")
       .update({
+        full_name: req.full_name,
+        cpf: req.cpf,
+        council: req.council,
+        phone: req.phone,
         category: data.category,
         status: data.active ? "ativo" : "inativo",
       })
@@ -130,10 +173,18 @@ export const approveAccessRequest = createServerFn({ method: "POST" })
       },
     );
 
-    // Send the password via email
-    await sendWelcomeEmail(req.email, req.full_name, tempPassword);
+    if (usedChosenPassword) {
+      await sendAccessApprovedEmail(req.email, req.full_name);
+    } else {
+      await sendWelcomeEmail(req.email, req.full_name, tempPassword);
+    }
 
-    return { ok: true, email: req.email, tempPassword };
+    return {
+      ok: true,
+      email: req.email,
+      tempPassword: usedChosenPassword ? null : tempPassword,
+      usedChosenPassword,
+    };
   });
 
 const rejectSchema = z.object({
@@ -155,6 +206,11 @@ export const rejectAccessRequest = createServerFn({ method: "POST" })
       .eq("id", data.requestId)
       .single();
     if (!req) throw new Error("Solicitação não encontrada");
+
+    const existingUser = await findAuthUserByEmail(req.email);
+    if (existingUser) {
+      await supabaseAdmin.from("profiles").update({ status: "inativo" }).eq("id", existingUser.id);
+    }
 
     const { error } = await supabaseAdmin
       .from("access_requests")

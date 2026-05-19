@@ -26,18 +26,25 @@ export const Route = createFileRoute("/solicitar-acesso")({
 
 const cpfRegex = /^\d{11}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/;
 
-const schema = z.object({
-  full_name: z.string().trim().min(2, "Nome obrigatório").max(200),
-  email: z.string().trim().email("E-mail inválido").max(255),
-  cpf: z.string().trim().regex(cpfRegex, "CPF inválido (11 dígitos)"),
-  unit_id: z.string().uuid("Selecione uma unidade"),
-  category: z
-    .enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"])
-    .optional(),
-  council: z.string().trim().max(50).optional().or(z.literal("")),
-  phone: z.string().trim().max(30).optional().or(z.literal("")),
-  reason: z.string().trim().max(1000).optional().or(z.literal("")),
-});
+const schema = z
+  .object({
+    full_name: z.string().trim().min(2, "Nome obrigatório").max(200),
+    email: z.string().trim().email("E-mail inválido").max(255),
+    cpf: z.string().trim().regex(cpfRegex, "CPF inválido (11 dígitos)"),
+    password: z.string().trim().min(6, "Senha deve ter pelo menos 6 caracteres").max(72),
+    confirm_password: z.string().trim().min(6, "Confirme sua senha").max(72),
+    unit_id: z.string().uuid("Selecione uma unidade"),
+    category: z
+      .enum(["medico", "enfermeiro", "tecnico_enfermagem", "fisioterapeuta", "outro"])
+      .optional(),
+    council: z.string().trim().max(50).optional().or(z.literal("")),
+    phone: z.string().trim().max(30).optional().or(z.literal("")),
+    reason: z.string().trim().max(1000).optional().or(z.literal("")),
+  })
+  .refine((data) => data.password === data.confirm_password, {
+    message: "As senhas não conferem",
+    path: ["confirm_password"],
+  });
 
 type Unit = { id: string; name: string };
 
@@ -45,6 +52,8 @@ function RequestAccessPage() {
   const [form, setForm] = useState({
     full_name: "",
     email: "",
+    password: "",
+    confirm_password: "",
     cpf: "",
     unit_id: "",
     category: "" as string,
@@ -110,6 +119,35 @@ function RequestAccessPage() {
       avatar_url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     }
 
+    const { data: signupData, error: signUpError } = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: {
+        data: {
+          full_name: parsed.data.full_name,
+          cpf: parsed.data.cpf,
+          category: parsed.data.category ?? null,
+          council: parsed.data.council || null,
+          phone: parsed.data.phone || null,
+          avatar_url,
+          status: "pendente",
+        },
+      },
+    });
+    if (signUpError || !signupData.user) {
+      setLoading(false);
+      toast.error("Erro ao criar usuário: " + (signUpError?.message ?? "tente novamente"));
+      return;
+    }
+
+    if (signupData.session) {
+      await supabase
+        .from("profiles")
+        .update({ status: "pendente" } as any)
+        .eq("id", signupData.user.id);
+      await supabase.auth.signOut();
+    }
+
     const { error } = await supabase.from("access_requests").insert({
       full_name: parsed.data.full_name,
       email: parsed.data.email,
@@ -140,7 +178,7 @@ function RequestAccessPage() {
             <h2 className="text-xl font-semibold mb-2">Solicitação enviada</h2>
             <p className="text-sm text-muted-foreground mb-6">
               Sua solicitação está com status <strong>pendente</strong>. Um administrador irá
-              analisar e você receberá acesso por e-mail.
+              analisar e liberará o acesso com a senha que você escolheu.
             </p>
             <Button asChild className="w-full">
               <Link to="/login">Voltar ao login</Link>
@@ -223,6 +261,28 @@ function RequestAccessPage() {
                     id="phone"
                     value={form.phone}
                     onChange={(e) => update("phone", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Senha *</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    value={form.password}
+                    onChange={(e) => update("password", e.target.value)}
+                    autoComplete="new-password"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm_password">Confirmar senha *</Label>
+                  <Input
+                    id="confirm_password"
+                    type="password"
+                    value={form.confirm_password}
+                    onChange={(e) => update("confirm_password", e.target.value)}
+                    autoComplete="new-password"
+                    required
                   />
                 </div>
                 <div className="space-y-2">

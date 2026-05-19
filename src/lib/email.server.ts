@@ -8,6 +8,41 @@ if (process.env.RESEND_API_KEY) {
 
 export const emailSender = process.env.EMAIL_FROM || "nao-responda@plantaogo.com";
 
+export async function sendAccessApprovedEmail(email: string, name: string) {
+  const subject = "PlantãoGo - Acesso aprovado";
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+      <h2 style="color: #2563eb;">Acesso aprovado</h2>
+      <p>Olá <strong>${name}</strong>,</p>
+      <p>Sua solicitação de acesso ao PlantãoGo foi aprovada.</p>
+      <p>Você já pode entrar usando o e-mail cadastrado e a senha que escolheu na solicitação.</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
+      <p style="font-size: 12px; color: #6b7280;">Equipe PlantãoGo</p>
+    </div>
+  `;
+
+  if (resendClient) {
+    try {
+      const { error } = await resendClient.emails.send({
+        from: `PlantãoGo <${emailSender}>`,
+        to: email,
+        subject,
+        html,
+      });
+      if (error) throw new Error(`Falha ao enviar email: ${error.message}`);
+    } catch (e) {
+      console.error("[Email Exception]", e);
+    }
+  } else {
+    console.log("=========================================");
+    console.log("[SIMULAÇÃO DE EMAIL]");
+    console.log(`Para: ${email}`);
+    console.log(`Assunto: ${subject}`);
+    console.log("Acesso aprovado com senha definida pelo usuário.");
+    console.log("=========================================");
+  }
+}
+
 export async function sendWelcomeEmail(email: string, name: string, tempPassword: string) {
   const subject = "Bem-vindo ao PlantãoGo - Sua senha de acesso";
   const html = `

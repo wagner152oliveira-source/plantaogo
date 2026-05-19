@@ -172,6 +172,25 @@ function AppShell() {
     navigate({ to: "/login" });
   }
 
+  if (profile?.status && profile.status !== "ativo") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4">
+        <div className="w-full max-w-md rounded-lg border bg-card p-6 text-center shadow-sm">
+          <Stethoscope className="h-10 w-10 text-primary mx-auto mb-3" />
+          <h1 className="text-lg font-semibold">Acesso aguardando aprovação</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Seu cadastro foi recebido, mas ainda precisa ser aprovado por um administrador da
+            unidade.
+          </p>
+          <Button className="mt-5 w-full" variant="outline" onClick={handleLogout}>
+            Voltar ao login
+          </Button>
+        </div>
+        <Toaster richColors position="top-right" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen w-full overflow-hidden">
       <AppSidebar roles={roles} />

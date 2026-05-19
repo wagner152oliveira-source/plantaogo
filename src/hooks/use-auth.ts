@@ -9,7 +9,7 @@ export interface AuthState {
   session: Session | null;
   user: User | null;
   roles: AppRole[];
-  profile: { full_name: string | null } | null;
+  profile: { full_name: string | null; status: string | null } | null;
   loading: boolean;
 }
 
@@ -34,7 +34,7 @@ export function useAuth(): AuthState {
 
   const uid = session?.user?.id;
 
-  const { data } = useQuery({
+  const { data, isLoading: loadingProfile } = useQuery({
     enabled: !!uid,
     queryKey: ["auth", "me", uid],
     staleTime: 5 * 60_000,
@@ -42,7 +42,7 @@ export function useAuth(): AuthState {
     queryFn: async () => {
       const [{ data: r }, { data: p }] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", uid!),
-        supabase.from("profiles").select("full_name").eq("id", uid!).maybeSingle(),
+        supabase.from("profiles").select("full_name, status").eq("id", uid!).maybeSingle(),
       ]);
       return {
         roles: (r ?? []).map((x) => x.role as AppRole),
@@ -56,6 +56,6 @@ export function useAuth(): AuthState {
     user: session?.user ?? null,
     roles: data?.roles ?? [],
     profile: data?.profile ?? null,
-    loading,
+    loading: loading || Boolean(uid && loadingProfile),
   };
 }
