@@ -162,29 +162,30 @@ function ExchangesPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data }, { data: handoffData, error: handoffError }] = await Promise.all([
-      supabase
-        .from("shift_swap_requests" as any)
-        .select(
-          "id, shift_id, requester_id, target_id, status, reason, response_note, created_at, responded_at, " +
-            "shift:shifts(shift_date, start_time, end_time, sector, shift_type, status, unit:units(name)), " +
-            "requester:collaborators!shift_swap_requests_requester_id_fkey(full_name, category, avatar_url), " +
-            "target:collaborators!shift_swap_requests_target_id_fkey(full_name, category, avatar_url)",
-        )
-        .order("created_at", { ascending: false })
-        .limit(200),
-      supabase
-        .from("shift_handoff_requests" as any)
-        .select(
-          "id, shift_id, requester_id, claimed_by_id, status, reason, claim_note, manager_note, created_at, claimed_at, decided_at, " +
-            "shift:shifts(shift_date, start_time, end_time, sector, shift_type, status, unit:units(name)), " +
-            "requester:collaborators!shift_handoff_requests_requester_id_fkey(full_name, category, avatar_url), " +
-            "claimed_by:collaborators!shift_handoff_requests_claimed_by_id_fkey(full_name, category, avatar_url)",
-        )
-        .order("created_at", { ascending: false })
-        .limit(200),
-    ]);
-    setItems((data as any) ?? []);
+    const [{ data, error: swapError }, { data: handoffData, error: handoffError }] =
+      await Promise.all([
+        supabase
+          .from("shift_swap_requests" as any)
+          .select(
+            "id, shift_id, requester_id, target_id, status, reason, response_note, created_at, responded_at, " +
+              "shift:shifts(shift_date, start_time, end_time, sector, shift_type, status, unit:units(name)), " +
+              "requester:collaborators!shift_swap_requests_requester_id_fkey(full_name, category, avatar_url), " +
+              "target:collaborators!shift_swap_requests_target_id_fkey(full_name, category, avatar_url)",
+          )
+          .order("created_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("shift_handoff_requests" as any)
+          .select(
+            "id, shift_id, requester_id, claimed_by_id, status, reason, claim_note, manager_note, created_at, claimed_at, decided_at, " +
+              "shift:shifts(shift_date, start_time, end_time, sector, shift_type, status, unit:units(name)), " +
+              "requester:collaborators!shift_handoff_requests_requester_id_fkey(full_name, category, avatar_url), " +
+              "claimed_by:collaborators!shift_handoff_requests_claimed_by_id_fkey(full_name, category, avatar_url)",
+          )
+          .order("created_at", { ascending: false })
+          .limit(200),
+      ]);
+    setItems(swapError ? [] : ((data as any) ?? []));
     setHandoffs(handoffError ? [] : ((handoffData as any) ?? []));
     setLoading(false);
   }, []);

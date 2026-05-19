@@ -986,14 +986,14 @@ function SchedulePage() {
                 )}
                 {selectedShift.status === "ativo" && (
                   <div className="flex flex-col gap-2">
-                    {(canWrite || isUserShift(selectedShift, currentUserId)) && (
+                    {canWrite && (
                       <Button
                         variant="outline"
                         className="w-full"
                         onClick={() => openSwap(selectedShift)}
                       >
                         <ArrowLeftRight className="h-4 w-4 mr-2" />
-                        {canWrite ? "Trocar plantão" : "Solicitar troca"}
+                        Trocar plantão
                       </Button>
                     )}
                     {isUserShift(selectedShift, currentUserId) && (
