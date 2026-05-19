@@ -338,7 +338,7 @@ function RequestAccessPage() {
                   </Select>
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="council">Conselho (ex: CRM-SP 12345)</Label>
+                  <Label htmlFor="council">Conselho (ex: COREN-CE - 123456)</Label>
                   <Input
                     id="council"
                     value={form.council}
