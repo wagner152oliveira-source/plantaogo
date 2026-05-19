@@ -454,3 +454,39 @@ export const createUnitAdmin = createServerFn({ method: "POST" })
     
     return { ok: true, email: data.email, tempPassword };
   });
+
+export const resetUserPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ userId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const roles = await getRoles(supabase, userId);
+    if (!roles.includes("admin")) throw new Error("Apenas Super Administrador pode alterar senhas manualmente");
+
+    const { data: userResp, error: userErr } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    if (userErr || !userResp.user) throw new Error("Usuário não encontrado");
+
+    const tempPassword = `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
+    const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
+      password: tempPassword,
+    });
+    if (updateErr) throw new Error("Falha ao redefinir a senha");
+
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+
+    await audit(
+      userId,
+      actor?.full_name ?? null,
+      "admin_reset_password",
+      "user",
+      data.userId,
+      null,
+      { admin_forced: true }
+    );
+
+    return { ok: true, tempPassword, email: userResp.user.email };
+  });

@@ -20,7 +20,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORY_LABELS } from "@/lib/mock-data";
 import { useAuth } from "@/hooks/use-auth";
-import { setUserRole, setUserUnits, updateUserProfile } from "@/lib/access-requests.functions";
+import { setUserRole, setUserUnits, updateUserProfile, resetUserPassword } from "@/lib/access-requests.functions";
+import { KeyRound } from "lucide-react";
 
 export const Route = createFileRoute("/profissionais")({
   component: UsersPage,
@@ -62,6 +63,8 @@ function UsersPage() {
   const updateFn = useServerFn(updateUserProfile);
   const roleFn = useServerFn(setUserRole);
   const unitsFn = useServerFn(setUserUnits);
+  const resetPassFn = useServerFn(resetUserPassword);
+  const [resetBusy, setResetBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -130,6 +133,21 @@ function UsersPage() {
       await load();
     } catch (e) {
       toast.error((e as Error).message);
+    }
+  }
+
+  async function doResetPassword() {
+    if (!editing) return;
+    if (!confirm(`Tem certeza que deseja forçar a alteração de senha de ${editing.full_name}?`)) return;
+    setResetBusy(true);
+    try {
+      const res = await resetPassFn({ data: { userId: editing.id } });
+      alert(`Senha alterada com sucesso!\n\nEmail: ${res.email}\nNova Senha: ${res.tempPassword}\n\nCopie esta senha e envie para o usuário manualmente caso ele não receba o e-mail.`);
+      toast.success("Senha alterada");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setResetBusy(false);
     }
   }
 
@@ -328,9 +346,23 @@ function UsersPage() {
                 ))}
               </div>
             </div>
-            <Button className="w-full" onClick={save}>
-              Salvar alterações
-            </Button>
+            <div className="flex flex-col gap-2 pt-2">
+              <Button className="w-full" onClick={save}>
+                Salvar alterações
+              </Button>
+              {isAdmin && (
+                <Button 
+                  variant="destructive" 
+                  className="w-full" 
+                  onClick={doResetPassword}
+                  disabled={resetBusy}
+                  type="button"
+                >
+                  <KeyRound className="h-4 w-4 mr-2" />
+                  {resetBusy ? "Alterando..." : "Forçar alteração de senha"}
+                </Button>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
