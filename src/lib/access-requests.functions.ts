@@ -188,6 +188,73 @@ export const rejectAccessRequest = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const resendAccessPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ requestId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const roles = await getRoles(supabase, userId);
+    if (!roles.includes("admin") && !roles.includes("gestor")) throw new Error("Acesso negado");
+
+    const { data: req } = await supabaseAdmin
+      .from("access_requests")
+      .select("*")
+      .eq("id", data.requestId)
+      .single();
+    
+    if (!req) throw new Error("Solicitação não encontrada");
+    if (req.status !== "aprovada") throw new Error("Só é possível reenviar senha de solicitações aprovadas");
+
+    // Encontrar o usuário pelo email
+    // Supabase auth admin listUsers
+    // Não tem um getUserByEmail direto, então usamos listUsers ou buscamos nos profiles.
+    // Como profiles não tem email, vamos carregar os usuários:
+    // Uma forma mais segura (já que listUsers não tem busca exata por email sempre na api js)
+    // é iterar:
+    let targetUserId: string | null = null;
+    let page = 1;
+    while(true) {
+      const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 100 });
+      if (error || !users || users.length === 0) break;
+      const found = users.find(u => u.email === req.email);
+      if (found) {
+        targetUserId = found.id;
+        break;
+      }
+      page++;
+    }
+
+    if (!targetUserId) {
+      throw new Error("Usuário não encontrado no sistema. Ele pode ter sido excluído.");
+    }
+
+    const tempPassword = `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
+    const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(targetUserId, {
+      password: tempPassword,
+    });
+    if (updateErr) throw new Error("Falha ao redefinir a senha do usuário");
+
+    await sendWelcomeEmail(req.email, req.full_name, tempPassword);
+
+    const { data: actor } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+      
+    await audit(
+      userId,
+      actor?.full_name ?? null,
+      "resend_access_password",
+      "user",
+      targetUserId,
+      req.unit_id,
+      { email: req.email }
+    );
+
+    return { ok: true, email: req.email };
+  });
+
 // =========== Units ===========
 const upsertUnitSchema = z.object({
   id: z.string().uuid().optional(),

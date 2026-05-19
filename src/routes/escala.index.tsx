@@ -266,6 +266,7 @@ function SchedulePage() {
       const sameCat = (collabs ?? []).filter(
         (c: any) =>
           c.id !== shift.collaborator_id &&
+          c.unit_id === shift.unit_id &&
           (!shift.collaborator?.category || c.category === shift.collaborator?.category),
       );
       // Conflitos: qualquer plantão do colaborador no mesmo dia (qualquer unidade)
@@ -580,7 +581,7 @@ function SchedulePage() {
         {/* Filtros */}
         <Card>
           <CardContent className="pt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            <Select value={fUnit} onValueChange={setFUnit}>
+            <Select value={fUnit} onValueChange={setFUnit} disabled={isProfessional}>
               <SelectTrigger>
                 <SelectValue placeholder="Unidade" />
               </SelectTrigger>
@@ -606,7 +607,7 @@ function SchedulePage() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={fCategory} onValueChange={setFCategory}>
+            <Select value={fCategory} onValueChange={setFCategory} disabled={isProfessional}>
               <SelectTrigger>
                 <SelectValue placeholder="Categoria" />
               </SelectTrigger>

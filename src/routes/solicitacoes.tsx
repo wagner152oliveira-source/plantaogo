@@ -19,7 +19,7 @@ import { UserPlus, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORY_LABELS } from "@/lib/mock-data";
-import { approveAccessRequest, rejectAccessRequest } from "@/lib/access-requests.functions";
+import { approveAccessRequest, rejectAccessRequest, resendAccessPassword } from "@/lib/access-requests.functions";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/solicitacoes")({
@@ -66,6 +66,7 @@ function RequestsPage() {
 
   const approveFn = useServerFn(approveAccessRequest);
   const rejectFn = useServerFn(rejectAccessRequest);
+  const resendPasswordFn = useServerFn(resendAccessPassword);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -129,6 +130,19 @@ function RequestsPage() {
       setRejectOpen(null);
       setRejectReason("");
       await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function doResendPassword(reqId: string) {
+    if (!confirm("Isso irá gerar uma nova senha temporária e enviar por e-mail para o usuário. Tem certeza?")) return;
+    setBusy(reqId);
+    try {
+      const res = await resendPasswordFn({ data: { requestId: reqId } });
+      toast.success(`Nova senha enviada para: ${res.email}`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -243,9 +257,22 @@ function RequestsPage() {
                         </p>
                       )}
                     </div>
-                    <Badge variant={r.status === "aprovada" ? "success" : "destructive"}>
-                      {r.status === "aprovada" ? "Aprovada" : "Recusada"}
-                    </Badge>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant={r.status === "aprovada" ? "success" : "destructive"}>
+                        {r.status === "aprovada" ? "Aprovada" : "Recusada"}
+                      </Badge>
+                      {r.status === "aprovada" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-xs px-2"
+                          onClick={() => doResendPassword(r.id)}
+                          disabled={busy === r.id}
+                        >
+                          {busy === r.id ? "Enviando..." : "Reenviar Senha"}
+                        </Button>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}
