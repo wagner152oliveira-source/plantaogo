@@ -9,6 +9,141 @@ export type MedicationGuide = {
   reference: string;
 };
 
+export type WeightDoseMedication = {
+  key: string;
+  name: string;
+  context: string;
+  doseMgKg: number;
+  maxDoseMg: number;
+  route: string;
+  concentration?: string;
+  frequency?: string;
+  safety: string;
+  reference: string;
+};
+
+export const WEIGHT_DOSE_MEDICATIONS: WeightDoseMedication[] = [
+  {
+    key: "epinephrine-pcr",
+    name: "Epinefrina",
+    context: "PCR pediátrica",
+    doseMgKg: 0.01,
+    maxDoseMg: 1,
+    route: "IV/IO",
+    concentration: "0,1 mg/mL (1:10.000)",
+    frequency: "A cada 3-5 min durante RCP, conforme protocolo",
+    safety: "Usar concentração de PCR. Não confundir com solução 1 mg/mL usada IM na anafilaxia.",
+    reference: "AHA/AAP PALS Cardiac Arrest Algorithm 2025.",
+  },
+  {
+    key: "epinephrine-anaphylaxis",
+    name: "Epinefrina",
+    context: "Anafilaxia",
+    doseMgKg: 0.01,
+    maxDoseMg: 0.5,
+    route: "IM",
+    concentration: "1 mg/mL",
+    frequency: "Repetir a cada 5-15 min se necessário, conforme resposta",
+    safety: "Aplicar na face anterolateral da coxa. Não atrasar epinefrina em anafilaxia.",
+    reference: "CDC Best Practices: Preventing and Managing Adverse Reactions; DailyMed Adrenalin.",
+  },
+  {
+    key: "adenosine-initial",
+    name: "Adenosina",
+    context: "TSV - primeira dose",
+    doseMgKg: 0.1,
+    maxDoseMg: 6,
+    route: "IV rápido",
+    concentration: "3 mg/mL",
+    frequency: "Bolus rápido seguido de flush imediato",
+    safety: "Monitorizar ritmo. Usar acesso próximo ao coração e flush rápido.",
+    reference: "Merck Manual Professional: Medications Commonly Used for Resuscitation.",
+  },
+  {
+    key: "adenosine-second",
+    name: "Adenosina",
+    context: "TSV - segunda dose",
+    doseMgKg: 0.2,
+    maxDoseMg: 12,
+    route: "IV rápido",
+    concentration: "3 mg/mL",
+    frequency: "Bolus rápido seguido de flush imediato",
+    safety: "Evitar em arritmia irregular de QRS largo sem orientação especializada.",
+    reference: "Merck Manual Professional: Medications Commonly Used for Resuscitation.",
+  },
+  {
+    key: "amiodarone-pcr",
+    name: "Amiodarona",
+    context: "FV/TV sem pulso pediátrica",
+    doseMgKg: 5,
+    maxDoseMg: 300,
+    route: "IV/IO",
+    frequency: "Dose em bolus durante PCR conforme algoritmo",
+    safety: "Não substitui desfibrilação/RCP. Monitorar hipotensão, bradicardia e QT.",
+    reference: "AHA/AAP PALS Cardiac Arrest Algorithm 2025.",
+  },
+  {
+    key: "atropine",
+    name: "Atropina",
+    context: "Bradicardia pediátrica selecionada",
+    doseMgKg: 0.02,
+    maxDoseMg: 0.5,
+    route: "IV/IO",
+    concentration: "0,1 mg/mL ou 0,4 mg/mL conforme apresentação",
+    frequency: "Pode repetir uma vez conforme protocolo",
+    safety: "Dose mínima usual 0,1 mg. Não atrasar intervenções em instabilidade persistente.",
+    reference: "Merck Manual Professional: Medications Commonly Used for Resuscitation.",
+  },
+  {
+    key: "ketamine-iv-sedation",
+    name: "Cetamina",
+    context: "Sedação procedural IV",
+    doseMgKg: 1,
+    maxDoseMg: 100,
+    route: "IV lento",
+    concentration: "10 mg/mL ou 50 mg/mL conforme apresentação",
+    frequency: "Titular conforme resposta e protocolo institucional",
+    safety: "Exige monitorização, equipe treinada e material de via aérea disponível.",
+    reference: "Merck Manual Professional: Procedural Sedation and Analgesia.",
+  },
+  {
+    key: "ketamine-im-sedation",
+    name: "Cetamina",
+    context: "Sedação procedural IM",
+    doseMgKg: 4,
+    maxDoseMg: 500,
+    route: "IM",
+    concentration: "50 mg/mL ou 100 mg/mL conforme apresentação",
+    frequency: "Dose única; reavaliar conforme protocolo",
+    safety: "Exige monitorização, equipe treinada e material de via aérea disponível.",
+    reference: "Merck Manual Professional: Procedural Sedation and Analgesia.",
+  },
+  {
+    key: "midazolam-iv",
+    name: "Midazolam",
+    context: "Sedação/convulsão - IV",
+    doseMgKg: 0.05,
+    maxDoseMg: 5,
+    route: "IV lento",
+    concentration: "1 mg/mL ou 5 mg/mL conforme apresentação",
+    frequency: "Titular em pequenas doses conforme resposta",
+    safety:
+      "Risco de depressão respiratória, especialmente com opioides. Monitorizar continuamente.",
+    reference: "ACEP/Medscape Procedural Sedation dosing table.",
+  },
+  {
+    key: "ceftriaxone",
+    name: "Ceftriaxona",
+    context: "Infecção bacteriana grave selecionada",
+    doseMgKg: 50,
+    maxDoseMg: 2000,
+    route: "IV/IM",
+    frequency: "Geralmente 1x/dia; ajustar ao foco e protocolo",
+    safety: "Cautela em neonatos, hiperbilirrubinemia e uso concomitante de cálcio IV.",
+    reference: "WHO AWaRe Antibiotic Book; protocolos institucionais.",
+  },
+];
+
 export const MEDICATION_GUIDES: MedicationGuide[] = [
   {
     name: "Epinefrina",

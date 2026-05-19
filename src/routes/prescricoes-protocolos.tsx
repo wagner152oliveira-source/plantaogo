@@ -47,7 +47,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { MEDICATION_GUIDES } from "@/lib/clinical-medication-tools";
+import { MEDICATION_GUIDES, WEIGHT_DOSE_MEDICATIONS } from "@/lib/clinical-medication-tools";
 import { STARTER_PROTOCOL_CATEGORIES, STARTER_PROTOCOLS } from "@/lib/clinical-protocol-starters";
 import { cn } from "@/lib/utils";
 
@@ -334,6 +334,7 @@ function ProtocolsPage() {
     useState<Record<CollapsibleSectionKey, boolean>>(EXPANDED_SECTIONS);
   const [medicationFilter, setMedicationFilter] = useState("all");
   const [calc, setCalc] = useState({
+    medicationKey: "",
     weight: "",
     doseMgKg: "",
     maxDose: "",
@@ -462,6 +463,11 @@ function ProtocolsPage() {
         (medication) => medicationFilter === "all" || medication.category === medicationFilter,
       ),
     [medicationFilter],
+  );
+  const selectedDoseMedication = useMemo(
+    () =>
+      WEIGHT_DOSE_MEDICATIONS.find((medication) => medication.key === calc.medicationKey) ?? null,
+    [calc.medicationKey],
   );
   const weight = numericValue(calc.weight);
   const doseMgKg = numericValue(calc.doseMgKg);
@@ -748,6 +754,44 @@ function ProtocolsPage() {
           icon={<Calculator className="h-4 w-4" />}
           contentClassName="space-y-4 pt-0"
         >
+          <div className="space-y-2">
+            <Label className="text-xs">Medicação por peso</Label>
+            <Select
+              value={calc.medicationKey || "manual"}
+              onValueChange={(value) => {
+                const medication = WEIGHT_DOSE_MEDICATIONS.find((item) => item.key === value);
+                setCalc((current) => ({
+                  ...current,
+                  medicationKey: value === "manual" ? "" : value,
+                  doseMgKg: medication ? String(medication.doseMgKg).replace(".", ",") : "",
+                  maxDose: medication ? String(medication.maxDoseMg).replace(".", ",") : "",
+                }));
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione uma medicação" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="manual">Manual</SelectItem>
+                {WEIGHT_DOSE_MEDICATIONS.map((medication) => (
+                  <SelectItem key={medication.key} value={medication.key}>
+                    {medication.name} - {medication.context}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {selectedDoseMedication && (
+            <div className="grid gap-2 rounded-md border bg-muted/20 p-3 text-xs md:grid-cols-2">
+              <MiniField label="Via" value={selectedDoseMedication.route} />
+              <MiniField label="Concentração" value={selectedDoseMedication.concentration} />
+              <MiniField label="Frequência" value={selectedDoseMedication.frequency} />
+              <MiniField label="Segurança" value={selectedDoseMedication.safety} />
+              <MiniField label="Referência" value={selectedDoseMedication.reference} />
+            </div>
+          )}
+
           <div className="grid gap-3 md:grid-cols-3">
             <CalcInput
               label="Peso (kg)"
