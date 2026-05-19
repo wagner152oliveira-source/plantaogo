@@ -15,13 +15,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Checkbox } from "@/components/ui/checkbox";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Search, Users as UsersIcon, Pencil } from "lucide-react";
+import { Copy, KeyRound, Pencil, RefreshCw, Search, Users as UsersIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORY_LABELS } from "@/lib/mock-data";
 import { useAuth } from "@/hooks/use-auth";
-import { setUserRole, setUserUnits, updateUserProfile, resetUserPassword } from "@/lib/access-requests.functions";
-import { KeyRound } from "lucide-react";
+import {
+  setUserRole,
+  setUserUnits,
+  updateUserProfile,
+  resetUserPassword,
+} from "@/lib/access-requests.functions";
 
 export const Route = createFileRoute("/profissionais")({
   component: UsersPage,
@@ -41,6 +45,7 @@ interface RowExtra extends Row {
   unitIds: string[];
 }
 type Unit = { id: string; name: string };
+type PasswordResult = { email?: string; tempPassword: string; generated?: boolean };
 
 function UsersPage() {
   const { roles } = useAuth();
@@ -65,6 +70,8 @@ function UsersPage() {
   const unitsFn = useServerFn(setUserUnits);
   const resetPassFn = useServerFn(resetUserPassword);
   const [resetBusy, setResetBusy] = useState(false);
+  const [manualPassword, setManualPassword] = useState("");
+  const [passwordResult, setPasswordResult] = useState<PasswordResult | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,6 +108,8 @@ function UsersPage() {
 
   function openEdit(u: RowExtra) {
     setEditing(u);
+    setManualPassword("");
+    setPasswordResult(null);
     setForm({
       full_name: u.full_name,
       phone: u.phone ?? "",
@@ -138,16 +147,47 @@ function UsersPage() {
 
   async function doResetPassword() {
     if (!editing) return;
-    if (!confirm(`Tem certeza que deseja forçar a alteração de senha de ${editing.full_name}?`)) return;
+    const nextPassword = manualPassword.trim();
+    if (nextPassword && nextPassword.length < 6) {
+      toast.error("A senha precisa ter pelo menos 6 caracteres");
+      return;
+    }
+    if (
+      !confirm(
+        nextPassword
+          ? `Aplicar a senha informada para ${editing.full_name}?`
+          : `Gerar uma nova senha temporária para ${editing.full_name}?`,
+      )
+    ) {
+      return;
+    }
     setResetBusy(true);
     try {
-      const res = await resetPassFn({ data: { userId: editing.id } });
-      alert(`Senha alterada com sucesso!\n\nEmail: ${res.email}\nNova Senha: ${res.tempPassword}\n\nCopie esta senha e envie para o usuário manualmente caso ele não receba o e-mail.`);
+      const res = await resetPassFn({
+        data: { userId: editing.id, password: nextPassword || undefined },
+      });
+      setPasswordResult(res);
+      setManualPassword("");
       toast.success("Senha alterada");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       setResetBusy(false);
+    }
+  }
+
+  function generateManualPassword() {
+    const random = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    setManualPassword(`Pl${random}!`);
+    setPasswordResult(null);
+  }
+
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copiado`);
+    } catch {
+      toast.error("Não foi possível copiar automaticamente");
     }
   }
 
@@ -346,20 +386,83 @@ function UsersPage() {
                 ))}
               </div>
             </div>
+            {isAdmin && (
+              <div className="rounded-lg border bg-muted/20 p-3 space-y-3">
+                <div>
+                  <Label>Nova senha manual</Label>
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      type="text"
+                      value={manualPassword}
+                      onChange={(e) => {
+                        setManualPassword(e.target.value);
+                        setPasswordResult(null);
+                      }}
+                      placeholder="Digite uma senha ou gere automaticamente"
+                      autoComplete="new-password"
+                    />
+                    <Button variant="outline" type="button" onClick={generateManualPassword}>
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Deixe em branco para gerar uma senha temporária. Depois copie e envie
+                    manualmente ao usuário.
+                  </p>
+                </div>
+                {passwordResult && (
+                  <div className="rounded-md border bg-background p-3 text-sm">
+                    <div className="font-medium">Senha pronta para envio manual</div>
+                    <div className="mt-2 grid gap-2">
+                      <div className="flex items-center justify-between gap-2 rounded border p-2">
+                        <span className="truncate text-muted-foreground">
+                          {passwordResult.email || "E-mail não informado"}
+                        </span>
+                        {passwordResult.email && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            type="button"
+                            onClick={() => copyText(passwordResult.email!, "E-mail")}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 rounded border p-2">
+                        <span className="font-mono">{passwordResult.tempPassword}</span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          onClick={() => copyText(passwordResult.tempPassword, "Senha")}
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex flex-col gap-2 pt-2">
               <Button className="w-full" onClick={save}>
                 Salvar alterações
               </Button>
               {isAdmin && (
-                <Button 
-                  variant="destructive" 
-                  className="w-full" 
+                <Button
+                  variant="destructive"
+                  className="w-full"
                   onClick={doResetPassword}
                   disabled={resetBusy}
                   type="button"
                 >
                   <KeyRound className="h-4 w-4 mr-2" />
-                  {resetBusy ? "Alterando..." : "Forçar alteração de senha"}
+                  {resetBusy
+                    ? "Alterando..."
+                    : manualPassword.trim()
+                      ? "Aplicar senha manual"
+                      : "Gerar nova senha"}
                 </Button>
               )}
             </div>

@@ -201,9 +201,10 @@ export const resendAccessPassword = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", data.requestId)
       .single();
-    
+
     if (!req) throw new Error("Solicitação não encontrada");
-    if (req.status !== "aprovada") throw new Error("Só é possível reenviar senha de solicitações aprovadas");
+    if (req.status !== "aprovada")
+      throw new Error("Só é possível reenviar senha de solicitações aprovadas");
 
     // Encontrar o usuário pelo email
     // Supabase auth admin listUsers
@@ -213,10 +214,13 @@ export const resendAccessPassword = createServerFn({ method: "POST" })
     // é iterar:
     let targetUserId: string | null = null;
     let page = 1;
-    while(true) {
-      const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 100 });
+    while (true) {
+      const {
+        data: { users },
+        error,
+      } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 100 });
       if (error || !users || users.length === 0) break;
-      const found = users.find(u => u.email === req.email);
+      const found = users.find((u) => u.email === req.email);
       if (found) {
         targetUserId = found.id;
         break;
@@ -241,7 +245,7 @@ export const resendAccessPassword = createServerFn({ method: "POST" })
       .select("full_name")
       .eq("id", userId)
       .maybeSingle();
-      
+
     await audit(
       userId,
       actor?.full_name ?? null,
@@ -249,7 +253,7 @@ export const resendAccessPassword = createServerFn({ method: "POST" })
       "user",
       targetUserId,
       req.unit_id,
-      { email: req.email }
+      { email: req.email },
     );
 
     return { ok: true, email: req.email };
@@ -448,25 +452,35 @@ export const createUnitAdmin = createServerFn({ method: "POST" })
       data.unitId,
       { email: data.email },
     );
-    
+
     // Send the password via email
     await sendWelcomeEmail(data.email, data.full_name, tempPassword);
-    
+
     return { ok: true, email: data.email, tempPassword };
   });
 
+const resetUserPasswordSchema = z.object({
+  userId: z.string().uuid(),
+  password: z.string().trim().min(6).max(72).optional().or(z.literal("")),
+});
+
 export const resetUserPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ userId: z.string().uuid() }).parse(input))
+  .inputValidator((input) => resetUserPasswordSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const roles = await getRoles(supabase, userId);
-    if (!roles.includes("admin")) throw new Error("Apenas Super Administrador pode alterar senhas manualmente");
+    if (!roles.includes("admin"))
+      throw new Error("Apenas Super Administrador pode alterar senhas manualmente");
 
-    const { data: userResp, error: userErr } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const { data: userResp, error: userErr } = await supabaseAdmin.auth.admin.getUserById(
+      data.userId,
+    );
     if (userErr || !userResp.user) throw new Error("Usuário não encontrado");
 
-    const tempPassword = `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
+    const manualPassword = data.password?.trim();
+    const tempPassword =
+      manualPassword || `Pl${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}!`;
     const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       password: tempPassword,
     });
@@ -485,8 +499,12 @@ export const resetUserPassword = createServerFn({ method: "POST" })
       "user",
       data.userId,
       null,
-      { admin_forced: true }
+      {
+        admin_forced: true,
+        delivery: "manual",
+        generated: !manualPassword,
+      },
     );
 
-    return { ok: true, tempPassword, email: userResp.user.email };
+    return { ok: true, tempPassword, email: userResp.user.email, generated: !manualPassword };
   });
