@@ -230,6 +230,83 @@ export type Database = {
         }
         Relationships: []
       }
+      shift_handoff_requests: {
+        Row: {
+          claim_note: string | null
+          claimed_at: string | null
+          claimed_by_id: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          manager_note: string | null
+          reason: string | null
+          requester_id: string
+          shift_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          claim_note?: string | null
+          claimed_at?: string | null
+          claimed_by_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          manager_note?: string | null
+          reason?: string | null
+          requester_id: string
+          shift_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          claim_note?: string | null
+          claimed_at?: string | null
+          claimed_by_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          manager_note?: string | null
+          reason?: string | null
+          requester_id?: string
+          shift_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_handoff_requests_claimed_by_id_fkey"
+            columns: ["claimed_by_id"]
+            isOneToOne: false
+            referencedRelation: "collaborators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_handoff_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_handoff_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "collaborators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_handoff_requests_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shift_imports: {
         Row: {
           created_at: string
