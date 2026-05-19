@@ -47,6 +47,22 @@ function overlaps(a1: string, a2: string, b1: string, b2: string) {
   return aS < bE && bS < aE;
 }
 
+async function hasShiftConflict(collaboratorId: string, shift: any, ignoreShiftId?: string) {
+  let query = supabaseAdmin
+    .from("shifts")
+    .select("id, start_time, end_time")
+    .eq("collaborator_id", collaboratorId)
+    .eq("shift_date", shift.shift_date)
+    .eq("status", "ativo");
+
+  if (ignoreShiftId) query = query.neq("id", ignoreShiftId);
+
+  const { data } = await query;
+  return (data ?? []).some((s: any) =>
+    overlaps(shift.start_time, shift.end_time, s.start_time, s.end_time),
+  );
+}
+
 async function audit(
   actorId: string,
   action: string,
@@ -462,4 +478,279 @@ export const getSwapCandidatesList = createServerFn({ method: "POST" })
     });
 
     return list;
+  });
+
+export const requestShiftHandoff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z.object({ shiftId: z.string().uuid(), reason: z.string().max(500).optional() }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const requester = await getCollaboratorByUserId(userId);
+    if (!requester) throw new Error("Seu cadastro de profissional não foi encontrado");
+
+    const { data: shift } = await supabaseAdmin
+      .from("shifts")
+      .select("id, collaborator_id, unit_id, shift_date, start_time, end_time, sector, status")
+      .eq("id", data.shiftId)
+      .maybeSingle();
+    if (!shift) throw new Error("Plantão não encontrado");
+    if (shift.status !== "ativo") throw new Error("Plantão não está ativo");
+    if (shift.collaborator_id !== requester.id) {
+      throw new Error("Você só pode repassar seus próprios plantões");
+    }
+
+    const { data: existing, error: existingErr } = await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .select("id")
+      .eq("shift_id", data.shiftId)
+      .in("status", ["aberto", "aguardando_aprovacao"]);
+    if (existingErr) {
+      throw new Error(
+        "O módulo de repasse ainda não está aplicado no banco. Sincronize as migrations.",
+      );
+    }
+    if ((existing?.length ?? 0) > 0) {
+      throw new Error("Este plantão já possui um repasse em andamento");
+    }
+
+    const { data: created, error } = await (
+      supabaseAdmin.from("shift_handoff_requests" as any).insert({
+        shift_id: data.shiftId,
+        requester_id: requester.id,
+        reason: data.reason || null,
+        status: "aberto",
+      }) as any
+    )
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+
+    await audit(
+      userId,
+      "request_shift_handoff",
+      "shift_handoff_request",
+      created.id,
+      shift.unit_id,
+      {
+        shift_id: data.shiftId,
+        shift_date: shift.shift_date,
+        requester: requester.full_name,
+        reason: data.reason || null,
+      },
+    );
+
+    return { id: created.id };
+  });
+
+export const claimShiftHandoff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z.object({ requestId: z.string().uuid(), note: z.string().max(500).optional() }).parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const claimant = await getCollaboratorByUserId(userId);
+    if (!claimant) throw new Error("Seu cadastro de profissional não foi encontrado");
+
+    const { data: req } = (await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .select(
+        "id, shift_id, requester_id, claimed_by_id, status, shift:shifts(id, collaborator_id, unit_id, shift_date, start_time, end_time, status, collaborator:collaborators(category))",
+      )
+      .eq("id", data.requestId)
+      .maybeSingle()) as any;
+    if (!req) throw new Error("Repasse não encontrado");
+    if (req.status !== "aberto") throw new Error("Este repasse não está mais disponível");
+    if (req.requester_id === claimant.id)
+      throw new Error("Você não pode assumir seu próprio repasse");
+
+    const shift = Array.isArray(req.shift) ? req.shift[0] : req.shift;
+    if (!shift) throw new Error("Plantão não encontrado");
+    if (shift.status !== "ativo") throw new Error("Plantão não está ativo");
+    if (claimant.unit_id !== shift.unit_id) {
+      throw new Error("Você precisa ser da mesma unidade para assumir este plantão");
+    }
+    const ownerCategory = Array.isArray(shift.collaborator)
+      ? shift.collaborator[0]?.category
+      : shift.collaborator?.category;
+    if (ownerCategory && claimant.category && ownerCategory !== claimant.category) {
+      throw new Error("Você precisa ser da mesma categoria para assumir este plantão");
+    }
+    if (await hasShiftConflict(claimant.id, shift, shift.id)) {
+      throw new Error("Conflito de horário detectado — você já tem plantão nesse horário");
+    }
+
+    const { error } = await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .update({
+        claimed_by_id: claimant.id,
+        claim_note: data.note || null,
+        status: "aguardando_aprovacao",
+        claimed_at: new Date().toISOString(),
+      } as any)
+      .eq("id", data.requestId)
+      .eq("status", "aberto");
+    if (error) throw new Error(error.message);
+
+    await audit(
+      userId,
+      "claim_shift_handoff",
+      "shift_handoff_request",
+      data.requestId,
+      shift.unit_id,
+      {
+        shift_id: shift.id,
+        shift_date: shift.shift_date,
+        claimed_by: claimant.full_name,
+        note: data.note || null,
+      },
+    );
+
+    return { ok: true };
+  });
+
+export const reviewShiftHandoff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) =>
+    z
+      .object({
+        requestId: z.string().uuid(),
+        approve: z.boolean(),
+        note: z.string().max(500).optional(),
+      })
+      .parse(i),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const roles = await getUserRoles(userId);
+
+    const { data: req } = (await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .select(
+        "id, shift_id, requester_id, claimed_by_id, status, shift:shifts(id, collaborator_id, unit_id, shift_date, start_time, end_time, status)",
+      )
+      .eq("id", data.requestId)
+      .maybeSingle()) as any;
+    if (!req) throw new Error("Repasse não encontrado");
+    if (req.status !== "aguardando_aprovacao") {
+      throw new Error("Este repasse não está aguardando aprovação");
+    }
+    if (!req.claimed_by_id) throw new Error("Nenhum profissional assumiu este repasse");
+
+    const shift = Array.isArray(req.shift) ? req.shift[0] : req.shift;
+    if (!shift) throw new Error("Plantão não encontrado");
+    if (!(await userCanManageUnit(userId, shift.unit_id, roles))) {
+      throw new Error("Sem permissão para aprovar repasses desta unidade");
+    }
+
+    if (!data.approve) {
+      const { error } = await supabaseAdmin
+        .from("shift_handoff_requests" as any)
+        .update({
+          status: "recusado",
+          manager_note: data.note || null,
+          decided_by: userId,
+          decided_at: new Date().toISOString(),
+        } as any)
+        .eq("id", data.requestId);
+      if (error) throw new Error(error.message);
+
+      await audit(
+        userId,
+        "reject_shift_handoff",
+        "shift_handoff_request",
+        data.requestId,
+        shift.unit_id,
+        {
+          shift_id: shift.id,
+          shift_date: shift.shift_date,
+          claimed_by: req.claimed_by_id,
+          note: data.note || null,
+        },
+      );
+
+      return { ok: true, status: "recusado" };
+    }
+
+    if (await hasShiftConflict(req.claimed_by_id, shift, shift.id)) {
+      throw new Error("Conflito de horário detectado — profissional já tem plantão nesse horário");
+    }
+
+    const { error: shiftErr } = await supabaseAdmin
+      .from("shifts")
+      .update({ collaborator_id: req.claimed_by_id })
+      .eq("id", shift.id);
+    if (shiftErr) throw new Error(shiftErr.message);
+
+    const { error } = await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .update({
+        status: "aprovado",
+        manager_note: data.note || null,
+        decided_by: userId,
+        decided_at: new Date().toISOString(),
+      } as any)
+      .eq("id", data.requestId);
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .update({
+        status: "cancelado",
+        manager_note: "Repasse aprovado para outro profissional",
+      } as any)
+      .eq("shift_id", shift.id)
+      .in("status", ["aberto", "aguardando_aprovacao"])
+      .neq("id", data.requestId);
+
+    await audit(
+      userId,
+      "approve_shift_handoff",
+      "shift_handoff_request",
+      data.requestId,
+      shift.unit_id,
+      {
+        shift_id: shift.id,
+        shift_date: shift.shift_date,
+        from_collaborator: req.requester_id,
+        to_collaborator: req.claimed_by_id,
+        note: data.note || null,
+      },
+    );
+
+    return { ok: true, status: "aprovado" };
+  });
+
+export const cancelHandoffRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ requestId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const requester = await getCollaboratorByUserId(userId);
+    if (!requester) throw new Error("Seu cadastro de profissional não foi encontrado");
+
+    const { data: req } = (await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .select("id, requester_id, status, shift_id")
+      .eq("id", data.requestId)
+      .maybeSingle()) as any;
+    if (!req) throw new Error("Repasse não encontrado");
+    if (req.requester_id !== requester.id) throw new Error("Apenas o solicitante pode cancelar");
+    if (!["aberto", "aguardando_aprovacao"].includes(req.status)) {
+      throw new Error("Este repasse não pode mais ser cancelado");
+    }
+
+    const { error } = await supabaseAdmin
+      .from("shift_handoff_requests" as any)
+      .update({ status: "cancelado" } as any)
+      .eq("id", data.requestId);
+    if (error) throw new Error(error.message);
+
+    await audit(userId, "cancel_shift_handoff", "shift_handoff_request", data.requestId, null, {
+      shift_id: req.shift_id,
+    });
+
+    return { ok: true };
   });

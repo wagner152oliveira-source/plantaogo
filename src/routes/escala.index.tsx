@@ -40,7 +40,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelShift, bulkDeleteShifts, getShiftsList } from "@/lib/shifts.functions";
-import { requestShiftSwap, getSwapCandidatesList } from "@/lib/swap.functions";
+import { requestShiftHandoff, requestShiftSwap, getSwapCandidatesList } from "@/lib/swap.functions";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -129,6 +129,7 @@ function SchedulePage() {
   const [loading, setLoading] = useState(true);
   const cancelFn = useServerFn(cancelShift);
   const swapFn = useServerFn(requestShiftSwap);
+  const handoffFn = useServerFn(requestShiftHandoff);
 
   // Collaborator profile do usuário logado (para auto-filtro de profissional)
   const [myCollab, setMyCollab] = useState<{
@@ -182,6 +183,9 @@ function SchedulePage() {
   const [swapTarget, setSwapTarget] = useState<Shift | null>(null);
   const [swapList, setSwapList] = useState<SwapCandidate[]>([]);
   const [swapLoading, setSwapLoading] = useState(false);
+  const [handoffTarget, setHandoffTarget] = useState<Shift | null>(null);
+  const [handoffReason, setHandoffReason] = useState("");
+  const [handoffBusy, setHandoffBusy] = useState(false);
 
   const getShiftsFn = useServerFn(getShiftsList);
   const getSwapCandidatesFn = useServerFn(getSwapCandidatesList);
@@ -288,6 +292,27 @@ function SchedulePage() {
       toast.error(e.message ?? "Falha ao solicitar troca");
     } finally {
       setSwapBusy(false);
+    }
+  };
+
+  const requestHandoff = async () => {
+    if (!handoffTarget) return;
+    setHandoffBusy(true);
+    try {
+      await handoffFn({
+        data: {
+          shiftId: handoffTarget.id,
+          reason: handoffReason.trim() || undefined,
+        },
+      });
+      toast.success("Repasse publicado para aprovação do gestor");
+      setHandoffTarget(null);
+      setHandoffReason("");
+      setSelectedShift(null);
+    } catch (e: any) {
+      toast.error(e.message ?? "Falha ao criar repasse");
+    } finally {
+      setHandoffBusy(false);
     }
   };
 
@@ -971,6 +996,19 @@ function SchedulePage() {
                         {canWrite ? "Trocar plantão" : "Solicitar troca"}
                       </Button>
                     )}
+                    {isUserShift(selectedShift, currentUserId) && (
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => {
+                          setHandoffTarget(selectedShift);
+                          setHandoffReason("");
+                        }}
+                      >
+                        <ArrowLeftRight className="h-4 w-4 mr-2" />
+                        Repassar plantão
+                      </Button>
+                    )}
                     {canWrite && (
                       <Button
                         variant="destructive"
@@ -1065,6 +1103,42 @@ function SchedulePage() {
         </Dialog>
 
         {/* Cancelar plantão (motivo) */}
+        {/* Repasse de plantão */}
+        <Dialog open={!!handoffTarget} onOpenChange={(o) => !o && setHandoffTarget(null)}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Repassar plantão</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {handoffTarget?.shift_date} · {handoffTarget?.start_time.slice(0, 5)}–
+                {handoffTarget?.end_time.slice(0, 5)} · {handoffTarget?.sector}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                O plantão ficará disponível para profissionais da mesma unidade e categoria. A
+                transferência só será efetivada após aprovação do gestor.
+              </p>
+              <div>
+                <Label>Observação (opcional)</Label>
+                <Textarea
+                  value={handoffReason}
+                  onChange={(e) => setHandoffReason(e.target.value)}
+                  rows={3}
+                  placeholder="Ex.: Preciso repassar este plantão"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setHandoffTarget(null)}>
+                Voltar
+              </Button>
+              <Button onClick={requestHandoff} disabled={handoffBusy}>
+                {handoffBusy ? "Publicando…" : "Publicar repasse"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && setCancelTarget(null)}>
           <DialogContent className="max-w-sm">
             <DialogHeader>
