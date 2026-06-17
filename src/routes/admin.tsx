@@ -69,9 +69,9 @@ function AdminPage() {
     if (!form.unitId) return toast.error("Selecione a unidade");
     try {
       const res = await createAdmin({ data: form });
-      toast.success(`Admin criado: ${res.email}`, { 
+      toast.success(`Admin criado: ${res.email}`, {
         description: "Um e-mail com a senha de acesso foi enviado para o usuário.",
-        duration: 8000 
+        duration: 8000,
       });
       setOpen(false);
       setForm({ full_name: "", email: "", cpf: "", phone: "", unitId: "" });

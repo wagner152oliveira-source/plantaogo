@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 const PUBLIC_PATHS = new Set<string>(["/login", "/solicitar-acesso"]);
@@ -192,15 +193,15 @@ function AppShell() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden">
+    <div className="app-surface flex h-screen w-full overflow-hidden">
       <AppSidebar roles={roles} />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-16 border-b bg-card flex items-center justify-between px-3 sm:px-6 shrink-0 gap-2">
+        <header className="h-16 border-b border-border/70 bg-card/88 backdrop-blur-xl flex items-center justify-between px-3 sm:px-6 shrink-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
               <SheetTrigger asChild>
                 <button
-                  className="md:hidden p-2 -ml-1 rounded-lg hover:bg-accent transition-colors text-foreground"
+                  className="md:hidden p-2 -ml-1 rounded-full hover:bg-accent transition-colors text-foreground"
                   aria-label="Abrir menu"
                 >
                   <Menu className="h-6 w-6" />
@@ -234,17 +235,17 @@ function AppShell() {
           </div>
           <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <button
-              className="relative p-2 rounded-lg hover:bg-accent transition-colors"
+              className="relative p-2 rounded-full hover:bg-accent transition-colors"
               aria-label="Notificações"
             >
               <Bell className="h-5 w-5 text-muted-foreground" />
             </button>
-            <div className="hidden sm:flex h-9 w-9 rounded-full bg-primary items-center justify-center">
+            <div className="hidden sm:flex h-9 w-9 rounded-full bg-primary shadow-[0_14px_28px_-18px_var(--color-primary)] items-center justify-center">
               <UserIcon className="h-4 w-4 text-primary-foreground" />
             </div>
             <button
               onClick={handleLogout}
-              className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground"
+              className="p-2 rounded-full hover:bg-accent transition-colors text-muted-foreground"
               title="Sair"
               aria-label="Sair"
             >

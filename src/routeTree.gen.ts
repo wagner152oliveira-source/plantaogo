@@ -9,21 +9,32 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as VagasRouteImport } from './routes/vagas'
 import { Route as UnidadesRouteImport } from './routes/unidades'
 import { Route as TrocasRouteImport } from './routes/trocas'
 import { Route as SolicitarAcessoRouteImport } from './routes/solicitar-acesso'
 import { Route as SolicitacoesRouteImport } from './routes/solicitacoes'
+import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as RedeProfissionaisRouteImport } from './routes/rede-profissionais'
 import { Route as ProfissionaisRouteImport } from './routes/profissionais'
+import { Route as PresencaRouteImport } from './routes/presenca'
 import { Route as PrescricoesProtocolosRouteImport } from './routes/prescricoes-protocolos'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as EscalaRouteImport } from './routes/escala'
+import { Route as AvisosRouteImport } from './routes/avisos'
 import { Route as AuditoriaRouteImport } from './routes/auditoria'
+import { Route as AnunciosRouteImport } from './routes/anuncios'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EscalaIndexRouteImport } from './routes/escala.index'
 import { Route as EscalaManualRouteImport } from './routes/escala.manual'
 import { Route as EscalaImportarRouteImport } from './routes/escala.importar'
 
+const VagasRoute = VagasRouteImport.update({
+  id: '/vagas',
+  path: '/vagas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnidadesRoute = UnidadesRouteImport.update({
   id: '/unidades',
   path: '/unidades',
@@ -44,9 +55,24 @@ const SolicitacoesRoute = SolicitacoesRouteImport.update({
   path: '/solicitacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RelatoriosRoute = RelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RedeProfissionaisRoute = RedeProfissionaisRouteImport.update({
+  id: '/rede-profissionais',
+  path: '/rede-profissionais',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfissionaisRoute = ProfissionaisRouteImport.update({
   id: '/profissionais',
   path: '/profissionais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PresencaRoute = PresencaRouteImport.update({
+  id: '/presenca',
+  path: '/presenca',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrescricoesProtocolosRoute = PrescricoesProtocolosRouteImport.update({
@@ -64,9 +90,19 @@ const EscalaRoute = EscalaRouteImport.update({
   path: '/escala',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AvisosRoute = AvisosRouteImport.update({
+  id: '/avisos',
+  path: '/avisos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuditoriaRoute = AuditoriaRouteImport.update({
   id: '/auditoria',
   path: '/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnunciosRoute = AnunciosRouteImport.update({
+  id: '/anuncios',
+  path: '/anuncios',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -98,15 +134,21 @@ const EscalaImportarRoute = EscalaImportarRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/anuncios': typeof AnunciosRoute
   '/auditoria': typeof AuditoriaRoute
+  '/avisos': typeof AvisosRoute
   '/escala': typeof EscalaRouteWithChildren
   '/login': typeof LoginRoute
   '/prescricoes-protocolos': typeof PrescricoesProtocolosRoute
+  '/presenca': typeof PresencaRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/rede-profissionais': typeof RedeProfissionaisRoute
+  '/relatorios': typeof RelatoriosRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
+  '/vagas': typeof VagasRoute
   '/escala/importar': typeof EscalaImportarRoute
   '/escala/manual': typeof EscalaManualRoute
   '/escala/': typeof EscalaIndexRoute
@@ -114,14 +156,20 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/anuncios': typeof AnunciosRoute
   '/auditoria': typeof AuditoriaRoute
+  '/avisos': typeof AvisosRoute
   '/login': typeof LoginRoute
   '/prescricoes-protocolos': typeof PrescricoesProtocolosRoute
+  '/presenca': typeof PresencaRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/rede-profissionais': typeof RedeProfissionaisRoute
+  '/relatorios': typeof RelatoriosRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
+  '/vagas': typeof VagasRoute
   '/escala/importar': typeof EscalaImportarRoute
   '/escala/manual': typeof EscalaManualRoute
   '/escala': typeof EscalaIndexRoute
@@ -130,15 +178,21 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/anuncios': typeof AnunciosRoute
   '/auditoria': typeof AuditoriaRoute
+  '/avisos': typeof AvisosRoute
   '/escala': typeof EscalaRouteWithChildren
   '/login': typeof LoginRoute
   '/prescricoes-protocolos': typeof PrescricoesProtocolosRoute
+  '/presenca': typeof PresencaRoute
   '/profissionais': typeof ProfissionaisRoute
+  '/rede-profissionais': typeof RedeProfissionaisRoute
+  '/relatorios': typeof RelatoriosRoute
   '/solicitacoes': typeof SolicitacoesRoute
   '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/trocas': typeof TrocasRoute
   '/unidades': typeof UnidadesRoute
+  '/vagas': typeof VagasRoute
   '/escala/importar': typeof EscalaImportarRoute
   '/escala/manual': typeof EscalaManualRoute
   '/escala/': typeof EscalaIndexRoute
@@ -148,15 +202,21 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/anuncios'
     | '/auditoria'
+    | '/avisos'
     | '/escala'
     | '/login'
     | '/prescricoes-protocolos'
+    | '/presenca'
     | '/profissionais'
+    | '/rede-profissionais'
+    | '/relatorios'
     | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
+    | '/vagas'
     | '/escala/importar'
     | '/escala/manual'
     | '/escala/'
@@ -164,14 +224,20 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/anuncios'
     | '/auditoria'
+    | '/avisos'
     | '/login'
     | '/prescricoes-protocolos'
+    | '/presenca'
     | '/profissionais'
+    | '/rede-profissionais'
+    | '/relatorios'
     | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
+    | '/vagas'
     | '/escala/importar'
     | '/escala/manual'
     | '/escala'
@@ -179,15 +245,21 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/anuncios'
     | '/auditoria'
+    | '/avisos'
     | '/escala'
     | '/login'
     | '/prescricoes-protocolos'
+    | '/presenca'
     | '/profissionais'
+    | '/rede-profissionais'
+    | '/relatorios'
     | '/solicitacoes'
     | '/solicitar-acesso'
     | '/trocas'
     | '/unidades'
+    | '/vagas'
     | '/escala/importar'
     | '/escala/manual'
     | '/escala/'
@@ -196,19 +268,32 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  AnunciosRoute: typeof AnunciosRoute
   AuditoriaRoute: typeof AuditoriaRoute
+  AvisosRoute: typeof AvisosRoute
   EscalaRoute: typeof EscalaRouteWithChildren
   LoginRoute: typeof LoginRoute
   PrescricoesProtocolosRoute: typeof PrescricoesProtocolosRoute
+  PresencaRoute: typeof PresencaRoute
   ProfissionaisRoute: typeof ProfissionaisRoute
+  RedeProfissionaisRoute: typeof RedeProfissionaisRoute
+  RelatoriosRoute: typeof RelatoriosRoute
   SolicitacoesRoute: typeof SolicitacoesRoute
   SolicitarAcessoRoute: typeof SolicitarAcessoRoute
   TrocasRoute: typeof TrocasRoute
   UnidadesRoute: typeof UnidadesRoute
+  VagasRoute: typeof VagasRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/vagas': {
+      id: '/vagas'
+      path: '/vagas'
+      fullPath: '/vagas'
+      preLoaderRoute: typeof VagasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/unidades': {
       id: '/unidades'
       path: '/unidades'
@@ -237,11 +322,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SolicitacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/relatorios': {
+      id: '/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rede-profissionais': {
+      id: '/rede-profissionais'
+      path: '/rede-profissionais'
+      fullPath: '/rede-profissionais'
+      preLoaderRoute: typeof RedeProfissionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profissionais': {
       id: '/profissionais'
       path: '/profissionais'
       fullPath: '/profissionais'
       preLoaderRoute: typeof ProfissionaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/presenca': {
+      id: '/presenca'
+      path: '/presenca'
+      fullPath: '/presenca'
+      preLoaderRoute: typeof PresencaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prescricoes-protocolos': {
@@ -265,11 +371,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EscalaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/avisos': {
+      id: '/avisos'
+      path: '/avisos'
+      fullPath: '/avisos'
+      preLoaderRoute: typeof AvisosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auditoria': {
       id: '/auditoria'
       path: '/auditoria'
       fullPath: '/auditoria'
       preLoaderRoute: typeof AuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/anuncios': {
+      id: '/anuncios'
+      path: '/anuncios'
+      fullPath: '/anuncios'
+      preLoaderRoute: typeof AnunciosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -328,16 +448,32 @@ const EscalaRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  AnunciosRoute: AnunciosRoute,
   AuditoriaRoute: AuditoriaRoute,
+  AvisosRoute: AvisosRoute,
   EscalaRoute: EscalaRouteWithChildren,
   LoginRoute: LoginRoute,
   PrescricoesProtocolosRoute: PrescricoesProtocolosRoute,
+  PresencaRoute: PresencaRoute,
   ProfissionaisRoute: ProfissionaisRoute,
+  RedeProfissionaisRoute: RedeProfissionaisRoute,
+  RelatoriosRoute: RelatoriosRoute,
   SolicitacoesRoute: SolicitacoesRoute,
   SolicitarAcessoRoute: SolicitarAcessoRoute,
   TrocasRoute: TrocasRoute,
   UnidadesRoute: UnidadesRoute,
+  VagasRoute: VagasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

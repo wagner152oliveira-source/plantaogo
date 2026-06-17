@@ -5,17 +5,18 @@ import {
   ArrowLeftRight,
   Users,
   Building2,
-  ClipboardList,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
   Stethoscope,
-  UserPlus,
-  ShieldCheck,
   Upload,
   Plus,
   Eye,
-  BookOpen,
+  BarChart3,
+  Megaphone,
+  ScanFace,
+  BriefcaseBusiness,
+  RadioTower,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -39,13 +40,14 @@ const baseItems: Item[] = [
       { label: "Cadastrar Manual", to: "/escala/manual", icon: Plus, roles: ["admin", "gestor"] },
     ],
   },
-  { label: "Prescrições e Protocolos", to: "/prescricoes-protocolos", icon: BookOpen, roles: null },
+  { label: "Presença", to: "/presenca", icon: ScanFace, roles: null },
   { label: "Trocas", to: "/trocas", icon: ArrowLeftRight, roles: null },
-  { label: "Profissionais", to: "/profissionais", icon: Users, roles: ["admin", "gestor"] },
-  { label: "Unidades", to: "/unidades", icon: Building2, roles: ["admin"] },
-  { label: "Solicitações", to: "/solicitacoes", icon: UserPlus, roles: ["admin", "gestor"] },
-  { label: "Super Admin", to: "/admin", icon: ShieldCheck, roles: ["admin"] },
-  { label: "Auditoria", to: "/auditoria", icon: ClipboardList, roles: ["admin", "gestor"] },
+  { label: "Relatórios", to: "/relatorios", icon: BarChart3, roles: ["admin", "gestor"] },
+  { label: "Rede Profissional", to: "/rede-profissionais", icon: Users, roles: null },
+  { label: "Vagas", to: "/vagas", icon: BriefcaseBusiness, roles: null },
+  { label: "Anúncios", to: "/anuncios", icon: RadioTower, roles: ["admin", "gestor"] },
+  { label: "Avisos", to: "/avisos", icon: Megaphone, roles: null },
+  { label: "Multiunidades", to: "/unidades", icon: Building2, roles: ["admin"] },
 ];
 
 function visible(item: Item, roles: AppRole[]): boolean {
@@ -89,10 +91,10 @@ export function AppSidebar({ roles, mode = "desktop", onNavigate }: AppSidebarPr
 
   const linkClass = (active: boolean) =>
     cn(
-      "flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium transition-colors min-h-11",
+      "flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold transition-all min-h-11",
       active
-        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-        : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+        ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-sidebar-primary)_22%,transparent)]"
+        : "text-sidebar-foreground/72 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground",
     );
 
   const nav = (
@@ -168,7 +170,9 @@ export function AppSidebar({ roles, mode = "desktop", onNavigate }: AppSidebarPr
     return (
       <div className="flex flex-col h-full bg-sidebar text-sidebar-foreground">
         <div className="flex items-center gap-2 px-4 h-16 border-b border-sidebar-border shrink-0">
-          <Stethoscope className="h-7 w-7 text-sidebar-primary shrink-0" />
+          <div className="grid h-9 w-9 place-items-center rounded-2xl bg-sidebar-primary text-sidebar-primary-foreground">
+            <Stethoscope className="h-5 w-5 shrink-0" />
+          </div>
           <span className="font-bold text-lg tracking-tight text-sidebar-primary-foreground">
             PlantãoGo
           </span>
@@ -181,12 +185,14 @@ export function AppSidebar({ roles, mode = "desktop", onNavigate }: AppSidebarPr
   return (
     <aside
       className={cn(
-        "hidden md:flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-all duration-300 shrink-0",
+        "hidden md:flex flex-col bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-all duration-300 shrink-0 shadow-[18px_0_45px_-42px_black]",
         collapsed ? "w-16" : "w-60",
       )}
     >
       <div className="flex items-center gap-2 px-4 h-16 border-b border-sidebar-border">
-        <Stethoscope className="h-7 w-7 text-sidebar-primary shrink-0" />
+        <div className="grid h-9 w-9 place-items-center rounded-2xl bg-sidebar-primary text-sidebar-primary-foreground">
+          <Stethoscope className="h-5 w-5 shrink-0" />
+        </div>
         {!collapsed && (
           <span className="font-bold text-lg tracking-tight text-sidebar-primary-foreground">
             PlantãoGo

@@ -625,30 +625,50 @@ export const getShiftsList = createServerFn({ method: "POST" })
     const roles = await getRoles(supabase, userId);
     const isAdmin = roles.includes("admin");
     const isGestor = roles.includes("gestor");
-    
+
     // Determine allowed units for gestores and professionals
     let allowedUnits: string[] = [];
     let myCategory: string | null = null;
-    
+
     if (!isAdmin) {
-      const { data: uu } = await supabaseAdmin.from("user_units").select("unit_id").eq("user_id", userId);
+      const { data: uu } = await supabaseAdmin
+        .from("user_units")
+        .select("unit_id")
+        .eq("user_id", userId);
       allowedUnits = (uu ?? []).map((r: any) => r.unit_id);
-      
-      const { data: prof } = await supabaseAdmin.from("profiles").select("category").eq("id", userId).maybeSingle();
+
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("category")
+        .eq("id", userId)
+        .maybeSingle();
       myCategory = prof?.category ?? null;
     }
 
     const monthStart = `${data.year}-${String(data.month + 1).padStart(2, "0")}-01`;
-    const nextMonth = data.month === 11 ? `${data.year + 1}-01-01` : `${data.year}-${String(data.month + 2).padStart(2, "0")}-01`;
+    const nextMonth =
+      data.month === 11
+        ? `${data.year + 1}-01-01`
+        : `${data.year}-${String(data.month + 2).padStart(2, "0")}-01`;
 
-    const { data: rawShifts, error } = await supabaseAdmin
+    if (!isAdmin && allowedUnits.length === 0) return [];
+
+    let shiftsQuery = supabaseAdmin
       .from("shifts" as any)
-      .select("id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url, user_id), unit:units(name)")
+      .select(
+        "id, shift_date, start_time, end_time, shift_type, sector, status, cancel_reason, notes, unit_id, collaborator_id, collaborator:collaborators(full_name, cpf, category, avatar_url, user_id), unit:units(name)",
+      )
       .gte("shift_date", monthStart)
       .lt("shift_date", nextMonth)
       .order("shift_date", { ascending: true })
       .order("start_time", { ascending: true })
       .limit(2000);
+
+    if (!isAdmin) {
+      shiftsQuery = shiftsQuery.in("unit_id", allowedUnits);
+    }
+
+    const { data: rawShifts, error } = await shiftsQuery;
 
     if (error) throw new Error(error.message);
 
@@ -656,12 +676,13 @@ export const getShiftsList = createServerFn({ method: "POST" })
 
     if (!isAdmin) {
       if (isGestor) {
-        shifts = shifts.filter(s => allowedUnits.includes(s.unit_id));
+        shifts = shifts.filter((s) => allowedUnits.includes(s.unit_id));
       } else {
         // Profissional
-        shifts = shifts.filter(s => 
-          allowedUnits.includes(s.unit_id) && 
-          (!s.collaborator?.category || !myCategory || s.collaborator?.category === myCategory)
+        shifts = shifts.filter(
+          (s) =>
+            allowedUnits.includes(s.unit_id) &&
+            (!s.collaborator?.category || !myCategory || s.collaborator?.category === myCategory),
         );
       }
     }

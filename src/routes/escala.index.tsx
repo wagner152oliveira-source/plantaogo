@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +71,8 @@ type Shift = {
   unit: { name: string } | null;
 };
 
+const LOAD_TIMEOUT_MS = 10000;
+
 const MONTHS = [
   "Janeiro",
   "Fevereiro",
@@ -140,6 +142,7 @@ function SchedulePage() {
   const isProfessional = !canWrite;
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const cancelFn = useServerFn(cancelShift);
   const swapFn = useServerFn(requestShiftSwap);
   const handoffFn = useServerFn(requestShiftHandoff);
@@ -203,12 +206,31 @@ function SchedulePage() {
   const getShiftsFn = useServerFn(getShiftsList);
   const getSwapCandidatesFn = useServerFn(getSwapCandidatesList);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const data = await getShiftsFn({ data: { year, month } });
-    setShifts((data as any) ?? []);
-    setLoading(false);
-  };
+    setLoadError(null);
+    try {
+      const data = await Promise.race([
+        getShiftsFn({ data: { year, month } }),
+        new Promise<never>((_, reject) =>
+          window.setTimeout(
+            () => reject(new Error("A consulta demorou mais que o esperado.")),
+            LOAD_TIMEOUT_MS,
+          ),
+        ),
+      ]);
+      setShifts((data as any) ?? []);
+    } catch (e: any) {
+      const message =
+        e?.message ??
+        "Nao foi possivel carregar a escala. Verifique sua conexao e tente novamente.";
+      setShifts([]);
+      setLoadError(message);
+      toast.error(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [getShiftsFn, month, year]);
   // Carregar perfil do profissional logado para auto-filtro
   useEffect(() => {
     if (!currentUserId) return;
@@ -236,8 +258,8 @@ function SchedulePage() {
   }, [currentUserId, isProfessional]);
 
   useEffect(() => {
-    load(); /* eslint-disable-next-line */
-  }, [year, month]);
+    void load();
+  }, [load]);
 
   const confirmCancel = async () => {
     if (!cancelTarget || cancelReason.trim().length < 3) {
@@ -682,6 +704,18 @@ function SchedulePage() {
           <CardContent>
             {loading ? (
               <p className="text-sm text-muted-foreground py-8 text-center">Carregando…</p>
+            ) : loadError ? (
+              <div className="flex min-h-[140px] flex-col items-center justify-center gap-3 text-center">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    Nao foi possivel carregar a escala.
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => void load()}>
+                  Tentar novamente
+                </Button>
+              </div>
             ) : view === "calendar" ? (
               <>
                 {/* Desktop grid */}
