@@ -88,9 +88,12 @@ export const Route = createRootRoute({
       { rel: "dns-prefetch", href: "https://ictccqoifzpryzrmfawh.supabase.co" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      // Carrega a fonte sem bloquear o render (estratégia print->all)
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+        media: "print",
+        onLoad: "this.media='all'",
       },
     ],
   }),
